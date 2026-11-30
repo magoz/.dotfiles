@@ -45,7 +45,16 @@ const OVERRIDES = {
   // opencode-go DeepSeek Flash has no `medium` variant; use the model default.
   'web-researcher': { variant: null },
   // Reads ~/aha/SKILL.md and writes its page under /tmp/aha-<slug>/.
-  aha: { permissions: [allow('external_directory', '~/aha/**'), allow('external_directory', '/tmp/aha-*')] },
+  // Code mode (`execute`) for design research: Mobbin and Refero searches, read-only by the prompt.
+  aha: {
+    permissions: [
+      allow('external_directory', '~/aha/**'),
+      allow('external_directory', '/tmp/aha-*'),
+      allow('execute'),
+      allow('mobbin_*'),
+      allow('refero_*'),
+    ],
+  },
   // Cross-repo writer: other checkouts and worktrees under ~/dev/repos, and loads skills
   // (keeping the global figma-* skill deny, which the child rules would otherwise override).
   general: {

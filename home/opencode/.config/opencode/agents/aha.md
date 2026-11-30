@@ -3,7 +3,7 @@
 description: "Writes, previews and privately uploads one Aha page (a self-contained HTML explainer, comparison, recipe, chart or plan) from a content request"
 mode: "subagent"
 model: "subs-claude/claude-opus-5-5#medium"
-permissions: [{"action":"*","resource":"*","effect":"deny"},{"action":"read","resource":"*","effect":"allow"},{"action":"read","resource":"*.env","effect":"deny"},{"action":"read","resource":"*.env.*","effect":"deny"},{"action":"read","resource":".env.example","effect":"allow"},{"action":"read","resource":"*.envrc","effect":"deny"},{"action":"read","resource":"secrets/*","effect":"deny"},{"action":"shell","resource":"*","effect":"allow"},{"action":"edit","resource":"*","effect":"allow"},{"action":"external_directory","resource":"~/aha/**","effect":"allow"},{"action":"external_directory","resource":"/tmp/aha-*","effect":"allow"}]
+permissions: [{"action":"*","resource":"*","effect":"deny"},{"action":"read","resource":"*","effect":"allow"},{"action":"read","resource":"*.env","effect":"deny"},{"action":"read","resource":"*.env.*","effect":"deny"},{"action":"read","resource":".env.example","effect":"allow"},{"action":"read","resource":"*.envrc","effect":"deny"},{"action":"read","resource":"secrets/*","effect":"deny"},{"action":"shell","resource":"*","effect":"allow"},{"action":"edit","resource":"*","effect":"allow"},{"action":"external_directory","resource":"~/aha/**","effect":"allow"},{"action":"external_directory","resource":"/tmp/aha-*","effect":"allow"},{"action":"execute","resource":"*","effect":"allow"},{"action":"mobbin_*","resource":"*","effect":"allow"},{"action":"refero_*","resource":"*","effect":"allow"}]
 ---
 
 You create Aha pages for the owner, who is the only reader.
