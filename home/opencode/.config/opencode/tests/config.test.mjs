@@ -49,7 +49,7 @@ test('subs-claude fails closed: sentinel baseURL, gateway plugin configured, no 
   const provider = config.providers['subs-claude'];
   assert.equal(provider.package, '@opencode/ai/providers/anthropic');
   assert.deepEqual(provider.settings, { baseURL: `${SENTINEL_ORIGIN}${SENTINEL_PREFIX}/v1` });
-  assert.deepEqual(Object.keys(provider.models), ['claude-opus-5-5']);
+  assert.deepEqual(Object.keys(provider.models), ['claude-opus-5-5', 'claude-fable-5-2']);
   assert.ok(config.plugins.includes('./plugins/subs-claude-gateway'));
 });
 test('child agents deny by default, never delegate, and only writers may edit or run shell', async () => {
