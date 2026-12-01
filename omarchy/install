@@ -95,6 +95,17 @@ if [[ ! -x $HOME/.local/bin/hex ]]; then
 fi
 "$HOME/.local/bin/hex" model status | grep -q '^installed' || "$HOME/.local/bin/hex" model install
 
+# Wallpapers: the Mac's set from Dropbox, offered in Omarchy's background switcher
+# (Super+Ctrl+W) for the default theme, with the Mac's current one selected.
+wallpapers="$HOME/Dropbox/studio/logo and brand/magoz brand/backgrounds/Mac"
+if [[ -d $wallpapers ]]; then
+  theme_backgrounds=$HOME/.config/omarchy/backgrounds/tokyo-night
+  mkdir -p "${theme_backgrounds%/*}"
+  # A real folder there holds wallpapers added by hand: leave it alone.
+  [[ -d $theme_backgrounds && ! -L $theme_backgrounds ]] || ln -sfn "$wallpapers" "$theme_backgrounds"
+  omarchy-theme-bg-set "$wallpapers/elliott-engelmann-30045.jpg" || true
+fi
+
 # Leader menu (wlr-which-key, like Leader Key on macOS) and Vicinae (Raycast-style launcher).
 omarchy pkg aur add wlr-which-key vicinae-bin
 systemctl --user enable --now vicinae.service
