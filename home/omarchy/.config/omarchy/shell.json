@@ -19,9 +19,6 @@
       ],
       "center": [
         {
-          "id": "omarchy.indicators"
-        },
-        {
           "id": "omarchy.clock",
           "format": "HH:mm MMM d, ddd",
           "formatAlt": "d MMMM 'W'ww yyyy",
@@ -38,6 +35,9 @@
         }
       ],
       "right": [
+        {
+          "id": "omarchy.indicators"
+        },
         {
           "id": "omarchy.tray"
         },
