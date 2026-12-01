@@ -65,6 +65,9 @@ end
 -- Emoji picker on Alt+Space, as Raycast on macOS: Vicinae's emoji search (keeps recent emojis first).
 o.bind("ALT + SPACE", "Emoji picker (Vicinae)", "vicinae deeplink vicinae://launch/core/search-emojis")
 
+-- Clipboard history (Vicinae).
+o.bind("CTRL + ALT + V", "Clipboard history (Vicinae)", "vicinae deeplink vicinae://launch/clipboard/history")
+
 -- Leader menu (wlr-which-key), like Leader Key on macOS; config in ~/.config/wlr-which-key/config.yaml.
 o.bind("SUPER + SHIFT + K", "Leader menu", "wlr-which-key")
 
