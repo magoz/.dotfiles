@@ -64,3 +64,8 @@ end
 
 -- Leader menu (wlr-which-key), like Leader Key on macOS; config in ~/.config/wlr-which-key/config.yaml.
 o.bind("SUPER + SHIFT + K", "Leader menu", "wlr-which-key")
+
+-- Vicinae as the launcher, like Raycast on macOS (it learns from launches; Omarchy's menu doesn't).
+-- The Omarchy menu stays on the bar's menu button; every other SUPER+SPACE combo is an Omarchy default.
+hl.unbind("SUPER + SPACE")
+o.bind("SUPER + SPACE", "Launcher (Vicinae)", "vicinae toggle")
