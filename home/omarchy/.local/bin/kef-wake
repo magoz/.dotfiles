@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Wake a KEF W2 speaker (LS50 Wireless II, LSX II, LS60) when audio starts on the output
+# that feeds it. The speaker's own optical wake-up never fires here: the USB-optical
+# dongle keeps a signal on the line even when silent. So: watch the PipeWire sink and,
+# when it starts playing while the speaker is in standby, select the input through the
+# speaker's local HTTP API (what the KEF Control app does). Runs as kef-wake.service.
+#
+#   KEF_WAKE_SINK    part of the PipeWire sink name to watch (default: DSD_TECH, the dongle)
+#   KEF_WAKE_SOURCE  speaker input to select (default: optical)
+#
+# The speaker is found over mDNS (_kef-info._tcp), so nothing device-specific lives here.
+set -uo pipefail
+
+sink_match=${KEF_WAKE_SINK:-DSD_TECH}
+source=${KEF_WAKE_SOURCE:-optical}
+ip_cache=${XDG_RUNTIME_DIR:-/tmp}/kef-wake.ip
+
+log() { printf '%s\n' "$*" >&2; }
+
+discover() {
+  avahi-browse -rpt _kef-info._tcp 2>/dev/null | awk -F';' '$1 == "=" && $3 == "IPv4" { print $8; exit }'
+}
+
+# kefSpeakerStatus ("powerOn", "standby"), or nothing when the speaker doesn't answer.
+speaker_status() {
+  curl -fsS -m 3 "http://$1/api/getData?path=settings:/kef/host/speakerStatus&roles=value" 2>/dev/null |
+    jq -r '.[0].kefSpeakerStatus // empty' 2>/dev/null
+}
+
+wake() {
+  local ip status
+  ip=$(cat "$ip_cache" 2>/dev/null)
+  status=$([[ -n $ip ]] && speaker_status "$ip")
+
+  if [[ -z $status ]]; then
+    ip=$(discover)
+    [[ -n $ip ]] || { log "no KEF speaker found on the network"; return; }
+    printf '%s\n' "$ip" >"$ip_cache"
+    status=$(speaker_status "$ip")
+    [[ -n $status ]] || { log "KEF speaker at $ip not answering"; return; }
+  fi
+
+  [[ $status == powerOn ]] && return
+
+  local body
+  body=$(jq -nc --arg s "$source" \
+    '{path: "settings:/kef/play/physicalSource", roles: "value", value: {type: "kefPhysicalSource", kefPhysicalSource: $s}}')
+  if curl -fsS -m 5 -H 'Content-Type: application/json' -d "$body" "http://$ip/api/setData" >/dev/null; then
+    log "woke KEF speaker at $ip ($status -> $source)"
+  else
+    log "failed to wake KEF speaker at $ip"
+  fi
+}
+
+sink_state() {
+  pactl list short sinks 2>/dev/null | awk -v m="$sink_match" 'index($2, m) { print $NF; exit }'
+}
+
+[[ ${1:-} == --now ]] && { wake; exit; }
+
+# Exits when PipeWire goes away; systemd restarts it.
+previous=$(sink_state)
+pactl subscribe | while read -r event; do
+  [[ $event == *" on sink #"* ]] || continue
+  state=$(sink_state)
+  # Woken in the background so a slow speaker never holds up the event stream.
+  [[ $state == RUNNING && $previous != RUNNING ]] && wake &
+  previous=$state
+done

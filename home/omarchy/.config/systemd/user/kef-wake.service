@@ -1,0 +1,11 @@
+[Unit]
+Description=Wake the KEF speaker when audio plays to it
+After=pipewire-pulse.service
+
+[Service]
+ExecStart=%h/.local/bin/kef-wake
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
