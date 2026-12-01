@@ -39,10 +39,6 @@
           "id": "omarchy.tray"
         },
         {
-          "id": "omarchy.indicators",
-          "alwaysShow": true
-        },
-        {
           "id": "omarchy.dropbox"
         },
         {
