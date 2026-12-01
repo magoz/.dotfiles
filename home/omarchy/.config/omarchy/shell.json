@@ -36,11 +36,11 @@
       ],
       "right": [
         {
-          "id": "omarchy.indicators",
-          "alwaysShow": true
+          "id": "omarchy.tray"
         },
         {
-          "id": "omarchy.tray"
+          "id": "omarchy.indicators",
+          "alwaysShow": true
         },
         {
           "id": "omarchy.dropbox"
