@@ -40,7 +40,11 @@ end
 
 local function enabled_monitors()
   local enabled, projector_on = {}, false
-  for _, monitor in ipairs(hl.get_monitors()) do
+  local monitors = hl.get_monitors()
+  -- Hyprland returns a plain table. Tools that evaluate this config with a stubbed `hl`
+  -- (omarchy-menu-keybindings, Super+K) return a proxy that never ends under ipairs.
+  if type(monitors) ~= "table" or getmetatable(monitors) ~= nil then return enabled, false end
+  for _, monitor in ipairs(monitors) do
     enabled[monitor.name] = true
     if is_projector(monitor) then projector_on = true end
   end
