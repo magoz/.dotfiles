@@ -25,6 +25,15 @@
 --   },
 -- })
 
+-- Round window corners, macOS-like: radius 10 with a squircle curve (rounding_power 2 = circle).
+-- Loads after the theme, so it holds whatever the theme sets.
+hl.config({
+  decoration = {
+    rounding = 10,
+    rounding_power = 3,
+  },
+})
+
 -- https://wiki.hypr.land/Configuring/Basics/Variables/#animations
 -- hl.config({
 --   animations = {
