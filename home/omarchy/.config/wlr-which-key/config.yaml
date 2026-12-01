@@ -26,6 +26,11 @@ menu:
   - key: t
     desc: Telegram
     cmd: omarchy-launch-or-focus '^org.telegram.desktop$' 'uwsm-app -- Telegram'
+  # Vltra installed as a Chrome app (its id comes from the site, so it's the same on every machine);
+  # the window class is crx_<id> or chrome-<id>-<profile> depending on Chrome's backend.
+  - key: v
+    desc: Vltra
+    cmd: omarchy-launch-or-focus '(crx_)?igamdkcppfebofmlfjlbbcbmcofkbppk' "uwsm-app -- $(basename "$(grep -l 'app-id=igamdkcppfebofmlfjlbbcbmcofkbppk' ~/.local/share/applications/chrome-*.desktop | head -1)")"
   - key: f
     desc: Folders
     submenu:
