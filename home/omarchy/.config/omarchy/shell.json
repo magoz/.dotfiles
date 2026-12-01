@@ -90,11 +90,7 @@
       "tray": []
     }
   },
-  "plugins": [
-    {
-      "id": "io.voxtype.settings"
-    }
-  ],
+  "plugins": [],
   "disabledPlugins": [
     "omarchy.clipboard"
   ]
