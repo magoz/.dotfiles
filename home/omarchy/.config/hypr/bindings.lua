@@ -62,6 +62,10 @@ for _, name in ipairs({ "anomaly.hex:dictation", "anomaly.hex:dictation-ALT-spac
   o.bind("ALT + T", "Dictation (Hex)", hl.dsp.global(name))
 end
 
+-- Omarchy's own dictation (Voxtype; 4.5 binds Alt+Space and hold Right Alt) is unused: Hex dictates.
+hl.unbind("ALT + SPACE")
+hl.unbind("ALT + Alt_R")
+
 -- Emoji picker on Alt+Space, as Raycast on macOS: Vicinae's emoji search (keeps recent emojis first).
 o.bind("ALT + SPACE", "Emoji picker (Vicinae)", "vicinae deeplink vicinae://launch/core/search-emojis")
 
