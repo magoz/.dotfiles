@@ -36,7 +36,8 @@
       ],
       "right": [
         {
-          "id": "omarchy.indicators"
+          "id": "omarchy.indicators",
+          "alwaysShow": true
         },
         {
           "id": "omarchy.tray"
