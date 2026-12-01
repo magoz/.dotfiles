@@ -1,31 +1,6 @@
 {
   "actions" : [
     {
-      "actions" : [
-        {
-          "key" : "e",
-          "label" : "Emoji",
-          "type" : "url",
-          "value" : "raycast://extensions/raycast/emoji-symbols/search-emoji-symbols"
-        },
-        {
-          "key" : "p",
-          "label" : "Confetti",
-          "type" : "url",
-          "value" : "raycast://confetti"
-        },
-        {
-          "key" : "c",
-          "label" : "Camera",
-          "type" : "url",
-          "value" : "raycast://extensions/raycast/system/open-camera"
-        }
-      ],
-      "key" : "r",
-      "label" : "Raycast",
-      "type" : "group"
-    },
-    {
       "key" : "c",
       "label" : "Chrome",
       "type" : "application",
