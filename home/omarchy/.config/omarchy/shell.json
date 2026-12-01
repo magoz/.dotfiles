@@ -65,5 +65,8 @@
       ]
     }
   },
-  "plugins": []
+  "plugins": [],
+  "disabledPlugins": [
+    "omarchy.clipboard"
+  ]
 }
