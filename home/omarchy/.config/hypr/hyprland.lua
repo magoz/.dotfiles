@@ -17,6 +17,7 @@ require("default.hypr.omarchy")
 -- defaults so package updates can improve the defaults without rewriting your
 -- ~/.config/hypr files.
 require("hypr.monitors")
+require("hypr.projector")
 require("hypr.input")
 require("hypr.bindings")
 require("hypr.looknfeel")
