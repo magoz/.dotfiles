@@ -66,8 +66,10 @@ end
 hl.unbind("ALT + SPACE")
 hl.unbind("ALT + Alt_R")
 
--- Emoji picker on Alt+Space, as Raycast on macOS: Vicinae's emoji search (keeps recent emojis first).
-o.bind("ALT + SPACE", "Emoji picker (Vicinae)", "vicinae deeplink vicinae://launch/core/search-emojis")
+-- Emoji picker on Ctrl+Space: Vicinae's emoji search (keeps recent emojis first). Replaces Omarchy's
+-- input-method passthrough on that key (no input method here); Neovim's <C-space> no longer reaches it.
+hl.unbind("CTRL + SPACE")
+o.bind("CTRL + SPACE", "Emoji picker (Vicinae)", "vicinae deeplink vicinae://launch/core/search-emojis")
 
 -- Workspaces stay tiled: no layout cycling (tiling/scrolling/floating, Omarchy 4.5).
 hl.unbind("SUPER + L")
@@ -77,6 +79,7 @@ hl.unbind("SUPER + ALT + L")
 o.bind("CTRL + ALT + V", "Clipboard history (Vicinae)", "vicinae deeplink vicinae://launch/clipboard/history")
 
 -- Leader menu (wlr-which-key), like Leader Key on macOS; config in ~/.config/wlr-which-key/config.yaml.
+o.bind("ALT + SPACE", "Leader menu", "wlr-which-key")
 o.bind("SUPER + SHIFT + K", "Leader menu", "wlr-which-key")
 
 -- Vicinae as the launcher, like Raycast on macOS (it learns from launches; Omarchy's menu doesn't).
