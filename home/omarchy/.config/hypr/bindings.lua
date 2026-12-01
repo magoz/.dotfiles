@@ -69,6 +69,10 @@ hl.unbind("ALT + Alt_R")
 -- Emoji picker on Alt+Space, as Raycast on macOS: Vicinae's emoji search (keeps recent emojis first).
 o.bind("ALT + SPACE", "Emoji picker (Vicinae)", "vicinae deeplink vicinae://launch/core/search-emojis")
 
+-- Workspaces stay tiled: no layout cycling (tiling/scrolling/floating, Omarchy 4.5).
+hl.unbind("SUPER + L")
+hl.unbind("SUPER + ALT + L")
+
 -- Clipboard history (Vicinae).
 o.bind("CTRL + ALT + V", "Clipboard history (Vicinae)", "vicinae deeplink vicinae://launch/clipboard/history")
 
