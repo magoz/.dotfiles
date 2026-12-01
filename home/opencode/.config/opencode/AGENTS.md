@@ -1,4 +1,5 @@
 - In all interaction and commit messages, be extremely concise and sacrifice grammar for the sake of concision.
+- Config changes on my machines always go in `~/.dotfiles` (committed, pushed, linked), never only in the live file. Never break a dotfiles symlink (`sed -i` and atomic writes replace links).
 
 ## Code Quality Standards
 

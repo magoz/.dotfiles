@@ -1,0 +1,7 @@
+// Loaded through VICINAE_OVERRIDES (vicinae.service drop-in); wins over settings.json,
+// which Vicinae's GUI rewrites (replacing the file, so it can't be a link here).
+{
+  "telemetry": {
+    "system_info": false
+  }
+}
