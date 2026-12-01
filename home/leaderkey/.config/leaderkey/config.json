@@ -32,12 +32,6 @@
       "value" : "/Applications/Google Chrome.app"
     },
     {
-      "key" : "d",
-      "label" : "Todoist",
-      "type" : "application",
-      "value" : "/Applications/Todoist.app"
-    },
-    {
       "key" : "s",
       "label" : "Spotify",
       "type" : "application",

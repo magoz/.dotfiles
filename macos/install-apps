@@ -22,7 +22,6 @@ brew install \
   medis \
   telegram \
   spotify \
-  todoist \
   fontbase
 
 # The workstation installer owns this. Running it here covers a machine that

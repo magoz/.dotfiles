@@ -17,9 +17,6 @@ menu:
   - key: c
     desc: Chrome
     cmd: omarchy-launch-or-focus '^google-chrome$' 'uwsm-app -- google-chrome-stable'
-  - key: d
-    desc: Todoist
-    cmd: omarchy-launch-or-focus-webapp Todoist https://app.todoist.com
   - key: s
     desc: Spotify
     cmd: omarchy-launch-or-focus '^spotify$' 'uwsm-app -- spotify'
