@@ -22,23 +22,27 @@ const runner: ManagerRunner = (command, args, signal) => Effect.runPromise(
 try {
   const { values, positionals } = parseArgs({ args: process.argv.slice(2), strict: true, allowPositionals: true,
     options: { cwd: { type: "string" }, path: { type: "string" }, workspace: { type: "string" },
-      confirm: { type: "string" }, "expect-plan": { type: "string" }, "expect-releases": { type: "string" }, ttl: { type: "string" }, "delete-branch": { type: "boolean" }, help: { type: "boolean" } }
+      confirm: { type: "string" }, "expect-plan": { type: "string" }, "expect-releases": { type: "string" }, ttl: { type: "string" }, "delete-branch": { type: "boolean" }, unmarked: { type: "boolean" }, help: { type: "boolean" } }
   })
   const command = positionals[0]
   if (values.help) {
-    console.log("worktree-manage list --cwd SOURCE\nworktree-manage plan|renew|retire --cwd SOURCE --path CANONICAL_TARGET --workspace ID\nrenew: --ttl 7d; retire: --confirm CANONICAL_TARGET --expect-plan TOKEN_FROM_PLAN [--delete-branch]\nHerdr-free (worktree checkout): worktree-manage plan-checkout --cwd SOURCE --path CANONICAL_TARGET\n  worktree-manage retire-checkout --cwd SOURCE --path CANONICAL_TARGET --confirm CANONICAL_TARGET --expect-plan TOKEN_FROM_PLAN [--delete-branch]\n  No agent checks: the caller must not retire a checkout with working sessions.\nJSON output only. No automatic retries; inspect ~/.local/state/worktree-manager receipts.")
+    console.log("worktree-manage list --cwd SOURCE\nworktree-manage plan|renew|retire --cwd SOURCE --path CANONICAL_TARGET --workspace ID\nrenew: --ttl 7d; retire: --confirm CANONICAL_TARGET --expect-plan TOKEN_FROM_PLAN [--delete-branch]\nHerdr-free (worktree checkout): worktree-manage plan-checkout --cwd SOURCE --path CANONICAL_TARGET\n  worktree-manage retire-checkout --cwd SOURCE --path CANONICAL_TARGET --confirm CANONICAL_TARGET --expect-plan TOKEN_FROM_PLAN [--delete-branch]\n  --unmarked: for linked checkouts without the ownership marker (Herdr/Pi-made) whose Herdr workspace is gone;\n  Herdr is queried read-only and must show no workspace, pane or agent there (fails closed).\n  No OpenCode session checks: the caller must not retire a checkout with working sessions.\nJSON output only. No automatic retries; inspect ~/.local/state/worktree-manager receipts.")
   } else if (command === "plan-checkout" || command === "retire-checkout") {
-    // Herdr-free: never consults Herdr or HERDR_* identity; explicit source required.
+    // Herdr-free: never needs HERDR_* identity; only --unmarked asks Herdr, read-only. Explicit source required.
     if (positionals.length !== 1) throw new ManagerError("Expected exactly one command")
     if (values.workspace !== undefined || values.ttl !== undefined || values["expect-releases"] !== undefined) throw new ManagerError("Checkout commands take no --workspace, --ttl or --expect-releases")
     if (!values.cwd || !values.path) throw new ManagerError("Explicit --cwd and exact --path required")
     if (command === "retire-checkout" && !/^[a-f0-9]{64}$/.test(values["expect-plan"] ?? "")) throw new ManagerError("Run plan-checkout first and provide its exact --expect-plan token")
     const manager = new WorktreeManager(runner)
-    const result = command === "plan-checkout" ? await manager.planCheckout(values.cwd, values.path, lifetime.signal)
-      : await manager.retireCheckout(values.cwd, values.path, values.confirm ?? "", values["expect-plan"] ?? "", values["delete-branch"] ?? false, lifetime.signal)
+    const unmarked = values.unmarked ?? false
+    const retire = [values.cwd, values.path, values.confirm ?? "", values["expect-plan"] ?? "", values["delete-branch"] ?? false, lifetime.signal] as const
+    const result = command === "plan-checkout"
+      ? await (unmarked ? manager.planUnmarked(values.cwd, values.path, lifetime.signal) : manager.planCheckout(values.cwd, values.path, lifetime.signal))
+      : await (unmarked ? manager.retireUnmarked(...retire) : manager.retireCheckout(...retire))
     console.log(JSON.stringify(result))
   } else {
     if (positionals.length !== 1 || !["list", "plan", "renew", "retire"].includes(command ?? "")) throw new ManagerError("Expected list, plan, renew, retire, plan-checkout, or retire-checkout")
+    if (values.unmarked !== undefined) throw new ManagerError("--unmarked applies only to plan-checkout and retire-checkout")
     if (process.env.HERDR_ENV !== '1') throw new ManagerError('Run inside the intended Herdr pane')
     if (command === 'retire' && !/^[a-f0-9]{64}$/.test(values['expect-plan'] ?? '')) throw new ManagerError('Run plan first and provide its exact --expect-plan token')
     const manager = new WorktreeManager(runner)

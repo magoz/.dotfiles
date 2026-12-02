@@ -342,7 +342,7 @@ still owned and retirable. It is never in the working tree, never tracked, and i
 deleted with the git dir by `git worktree remove`. A checkout is owned only when the
 marker parses and names its current branch (`src/marker.ts`). Herdr/Pi worktrees and
 plain `git worktree add` checkouts have no marker: `retire-checkout` and OpenCode's
-`dotfiles` strategy never touch them.
+`dotfiles` strategy never touch them (see [Unmarked retirement](#unmarked-retirement-herdrpi-made-no-workspace)).
 
 ### Herdr-free retirement
 
@@ -353,8 +353,8 @@ worktree-manage retire-checkout --cwd /canonical/source --path /canonical/target
 ```
 
 Only for checkouts created by `worktree checkout`: a target without the ownership
-marker for its current branch, or whose git dir is not under `<common>/worktrees/`, is
-refused (`Not a worktree checkout (no dotfiles-worktree ownership marker)`) by
+marker for its current branch is refused (`Not a worktree checkout (no dotfiles-worktree
+ownership marker)`), and one whose git dir is not under `<common>/worktrees/` too, by
 `plan-checkout` and by every re-check in `retire-checkout`. Needs no
 `HERDR_ENV` and never calls Herdr; `--cwd` is required. Inventory comes from
 `git worktree list --porcelain -z` plus `provision db` leases. Same guarantees as the Herdr
@@ -368,7 +368,41 @@ only `git branch -d`.
 
 **No agent checks.** Herdr is not consulted, so the caller (OpenCode, Vltra) must not
 retire a checkout that still has working sessions. Herdr-created worktrees carry no
-marker and are refused; retire them with `plan`/`retire` and `--workspace`.
+marker and are refused here: retire them with `--unmarked` (below) once their Herdr
+workspace is gone, or with `plan`/`retire` and `--workspace` while it is open.
+
+### Unmarked retirement (Herdr/Pi-made, no workspace)
+
+```sh
+worktree-manage plan-checkout --unmarked --cwd /canonical/source --path /canonical/target
+worktree-manage retire-checkout --unmarked --cwd /canonical/source --path /canonical/target \
+  --confirm /canonical/target --expect-plan TOKEN_FROM_PLAN [--delete-branch]
+```
+
+Explicit opt-in for linked checkouts **without** the ownership marker: Herdr/Pi worktrees
+whose Herdr workspace was closed (plain linked Git worktrees by then), and plain
+`git worktree add` checkouts. Vltra uses it for its `pi` worktrees. Everything the
+Herdr-free path above checks and does applies unchanged (canonical exact linked checkout
+with its git dir under `<common>/worktrees/`, primary/current-or-parent/detached/bare/
+locked/prunable/dirty refused, ignored provisioning files not dirt, token pinning
+repository, branch, HEAD and leases, every lease checked before any release, releases
+through `provision db`, private receipts, `git worktree remove` without `--force`, branch
+kept, `--delete-branch` only `git branch -d`), except the marker rule, reversed: a
+checkout that **has** a marker for its branch is refused (`retire it without
+--unmarked`), so each checkout has one path. Tokens are a separate domain from both
+other paths.
+
+Because Herdr made these checkouts, Herdr is asked, read-only (`worktree list --cwd`,
+`workspace list`, `pane list`, `agent list`), at every check (plan, before each release,
+before removal). Refused when a Herdr workspace holds the target (`open_workspace_id`
+or a workspace's `worktree.checkout_path` equal to or inside it: use `--workspace`
+instead), or when any pane's or agent's `cwd`/`foreground_cwd` is the target or
+inside it (an alias resolving there counts). It **fails closed**: Herdr not running or
+not installed, unknown output, or a pane/agent without a directory refuses
+(`Herdr unavailable or answered unexpectedly…`). Needs no `HERDR_ENV`.
+
+**No OpenCode session checks**, as above: the caller (Vltra) must not retire a checkout
+with working sessions.
 
 ## Mixed-agent management (additive)
 
@@ -380,6 +414,9 @@ worktree-manage plan --cwd /canonical/source --path /canonical/target --workspac
 worktree-manage renew --cwd /canonical/source --path /canonical/target --workspace WORKSPACE_ID --ttl 7d
 worktree-manage retire --cwd /canonical/source --path /canonical/target --workspace WORKSPACE_ID --confirm /canonical/target --expect-plan TOKEN_FROM_PLAN
 ```
+
+(`plan-checkout`/`retire-checkout`, with or without `--unmarked`, are the Herdr-free
+commands above; `--unmarked` is refused on these.)
 
 Retirement keeps the Git branch by default. Optional `--delete-branch` uses only
 `git branch -d`; squash-merged/unmerged branches are retained and reported, never

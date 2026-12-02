@@ -30,6 +30,26 @@ const Agents = Schema.Struct({ result: Schema.Struct({
     launch_pending: Schema.optional(Schema.Boolean)
   }))
 }) })
+// Herdr read-only shapes for the unmarked (Herdr/Pi-made) checkout path. Locations stay plain
+// strings: any shape mismatch fails closed, but an odd path elsewhere must not block every target.
+const Location = Schema.optional(Schema.NullOr(Schema.String))
+const HerdrWorktrees = Schema.Struct({ result: Schema.Struct({
+  type: Schema.Literal("worktree_list"),
+  worktrees: Schema.Array(Schema.Struct({ path: Schema.String, open_workspace_id: Schema.optional(Schema.NullOr(Schema.String)) }))
+}) })
+const HerdrWorkspaces = Schema.Struct({ result: Schema.Struct({
+  type: Schema.Literal("workspace_list"),
+  workspaces: Schema.Array(Schema.Struct({ workspace_id: Schema.String,
+    worktree: Schema.optional(Schema.NullOr(Schema.Struct({ checkout_path: Schema.String }))) }))
+}) })
+const HerdrPanes = Schema.Struct({ result: Schema.Struct({
+  type: Schema.Literal("pane_list"),
+  panes: Schema.Array(Schema.Struct({ pane_id: Schema.String, workspace_id: Schema.String, cwd: Location, foreground_cwd: Location }))
+}) })
+const HerdrAgents = Schema.Struct({ result: Schema.Struct({
+  type: Schema.Literal("agent_list"),
+  agents: Schema.Array(Schema.Struct({ pane_id: Schema.String, workspace_id: Schema.String, cwd: Location, foreground_cwd: Location }))
+}) })
 const Leases = Schema.Array(Schema.Struct({ worktree: Path, leaseName: LeaseName, branchId: ID }))
 const LeaseStatus = Schema.Struct({ status: Schema.Literal("live", "missing", "none"),
   lease: LeaseName, worktree: Path, branch_id: Schema.optional(ID), releasable: Schema.optional(Schema.Boolean) })
@@ -70,10 +90,13 @@ export interface CheckoutPlan { readonly path: string; readonly releases: Readon
  * herdr: a Herdr workspace owns the checkout; agents are checked; Herdr removes it.
  * checkout: Herdr-free (`worktree checkout`); inventory from Git only, no agent
  * checks (the caller guarantees no working sessions); `git worktree remove`.
+ * unmarked: a linked checkout without the ownership marker (Herdr/Pi-made, plain
+ * `git worktree add`) whose Herdr workspace is gone; as `checkout`, plus Herdr is
+ * queried read-only and must prove no workspace, pane or agent still uses it.
  */
 type Scope =
   | { readonly kind: "herdr"; readonly target: Target }
-  | { readonly kind: "checkout"; readonly path: string }
+  | { readonly kind: "checkout" | "unmarked"; readonly path: string }
 const scopePath = (scope: Scope) => scope.kind === "herdr" ? scope.target.path : scope.path
 
 /** Parse `git worktree list --porcelain -z`: NUL-terminated fields, records end with an empty field. */
@@ -199,15 +222,57 @@ export class WorktreeManager {
     if (await canonical(top) !== target.path || await canonical(common) !== await canonical(sourceCommon) || !gitFile.isFile()) refuse("Git linked checkout identity mismatch")
     const head = (await this.command('git', ['-C', target.path, 'rev-parse', 'HEAD'], signal)).stdout.trim()
     if (!/^[a-f0-9]{40,64}$/.test(head)) refuse('Git head identity unavailable')
-    if (scope.kind === "checkout") {
+    if (scope.kind !== "herdr") {
       // Herdr-free retirement only for checkouts `worktree checkout` created and marked
-      // in their private git dir; Herdr/Pi/plain `git worktree add` checkouts are refused.
+      // in their private git dir; Herdr/Pi/plain `git worktree add` checkouts need the
+      // explicit unmarked scope, which in turn refuses marked ones (one path per owner).
       const gitDir = await canonical((await this.command("git", ["-C", target.path, "rev-parse", "--absolute-git-dir"], signal)).stdout.trim())
+      const worktreesDir = join(await canonical(common), "worktrees")
+      if (!within(gitDir, worktreesDir) || gitDir === worktreesDir) refuse("Not a linked checkout under the repository's worktrees git dir")
       const marker = readMarker(gitDir)
-      if (!within(gitDir, join(await canonical(common), "worktrees")) || gitDir === join(await canonical(common), "worktrees") ||
-          !marker || marker.branch !== selected.branch) refuse("Not a worktree checkout (no dotfiles-worktree ownership marker); use the Herdr retirement path or retire it manually")
+      const owned = marker !== undefined && marker.branch === selected.branch
+      if (scope.kind === "checkout" && !owned) refuse("Not a worktree checkout (no dotfiles-worktree ownership marker); retire Herdr/Pi checkouts with --unmarked")
+      if (scope.kind === "unmarked") {
+        if (owned) refuse("Checkout has a dotfiles-worktree ownership marker; retire it without --unmarked")
+        await this.unusedByHerdr(inventory.source, target.path, signal)
+      }
     }
     return { inventory, selected, head }
+  }
+
+  /**
+   * Unmarked checkouts were usually made by Herdr/Pi: refuse while any Herdr workspace holds
+   * the checkout or any pane/agent runs in it or below it (those go through `--workspace`).
+   * Read-only list queries; an unreachable server or unknown output fails closed.
+   */
+  private async unusedByHerdr(source: string, path: string, signal?: AbortSignal) {
+    const ask = async <A, I>(schema: Schema.Schema<A, I>, args: ReadonlyArray<string>) => {
+      try { return await this.json(schema, "herdr", args, signal) }
+      catch { signal?.throwIfAborted(); return refuse("Herdr unavailable or answered unexpectedly; cannot prove no Herdr workspace or agent uses this checkout") }
+    }
+    const worktrees = await ask(HerdrWorktrees, ["worktree", "list", "--cwd", source])
+    const workspaces = await ask(HerdrWorkspaces, ["workspace", "list"])
+    const panes = await ask(HerdrPanes, ["pane", "list"])
+    const agents = await ask(HerdrAgents, ["agent", "list"])
+    // Herdr may report an alias of the checkout: compare both as reported and resolved.
+    const inside = async (location: string) => within(location, path) || within(await realpath(location).catch(() => location), path)
+    const anyInside = async (locations: ReadonlyArray<string | null | undefined>) => {
+      for (const location of locations) if (location && await inside(location)) return true
+      return false
+    }
+    const held = await anyInside([
+      ...worktrees.result.worktrees.filter((w) => w.open_workspace_id).map((w) => w.path),
+      ...workspaces.result.workspaces.map((w) => w.worktree?.checkout_path)
+    ])
+    if (held) refuse("A Herdr workspace holds this checkout; retire it with plan/retire --workspace")
+    if (panes.result.panes.some((p) => !p.cwd)) refuse("A Herdr pane reports no directory; cannot prove none runs in this checkout")
+    const located = new Set(panes.result.panes.map((p) => p.pane_id))
+    if (agents.result.agents.some((a) => !a.cwd && !located.has(a.pane_id))) refuse("A Herdr agent reports no directory; cannot prove none runs in this checkout")
+    const running = await anyInside([
+      ...panes.result.panes.flatMap((p) => [p.cwd, p.foreground_cwd]),
+      ...agents.result.agents.flatMap((a) => [a.cwd, a.foreground_cwd])
+    ])
+    if (running) refuse("A Herdr pane or agent runs in this checkout; close it first")
   }
 
   private async statuses(selected: ManagedCheckout, signal?: AbortSignal) {
@@ -239,7 +304,7 @@ export class WorktreeManager {
   // Distinct token domains: a Herdr plan can never authorize a checkout retirement, or vice versa.
   private token(scope: Scope, state: Awaited<ReturnType<WorktreeManager["retirement"]>>) {
     const identity = [state.inventory.root, state.selected.branch, state.head, state.statuses]
-    return fingerprint(scope.kind === "herdr" ? [scope.target, ...identity] : ["checkout", scope.path, ...identity])
+    return fingerprint(scope.kind === "herdr" ? [scope.target, ...identity] : [scope.kind, scope.path, ...identity])
   }
 
   async plan(cwd: string, target: Target, signal?: AbortSignal): Promise<Plan> {
@@ -250,9 +315,17 @@ export class WorktreeManager {
 
   /** Herdr-free plan for a `worktree checkout` checkout. No agent checks: callers own session safety. */
   async planCheckout(cwd: string, path: string, signal?: AbortSignal): Promise<CheckoutPlan> {
-    const scope: Scope = { kind: "checkout", path }
+    return this.planPath(cwd, { kind: "checkout", path }, signal)
+  }
+
+  /** Plan for an unmarked (Herdr/Pi-made) checkout no Herdr workspace, pane or agent uses. No OpenCode checks. */
+  async planUnmarked(cwd: string, path: string, signal?: AbortSignal): Promise<CheckoutPlan> {
+    return this.planPath(cwd, { kind: "unmarked", path }, signal)
+  }
+
+  private async planPath(cwd: string, scope: Scope & { readonly kind: "checkout" | "unmarked" }, signal?: AbortSignal): Promise<CheckoutPlan> {
     const state = await this.retirement(cwd, scope, signal)
-    return { path, releases: state.statuses.filter((s) => s.status !== "none").map((s) => s.name), token: this.token(scope, state) }
+    return { path: scope.path, releases: state.statuses.filter((s) => s.status !== "none").map((s) => s.name), token: this.token(scope, state) }
   }
 
   // Exclusive, append-only, fsync'd journal: a stale/incomplete attempt blocks reuse.
@@ -313,6 +386,15 @@ export class WorktreeManager {
   async retireCheckout(cwd: string, path: string, confirm: string, expectedPlan: string, deleteBranch = false, signal?: AbortSignal) {
     if (!/^[a-f0-9]{64}$/.test(expectedPlan)) refuse("Run plan first and provide its exact --expect-plan token")
     return this.retireScope(cwd, { kind: "checkout", path }, confirm, deleteBranch, signal, undefined, expectedPlan)
+  }
+
+  /**
+   * Retirement of an unmarked (Herdr/Pi-made) checkout: everything `retireCheckout` does, the
+   * Herdr read-only checks repeated with every re-check. No OpenCode session checks.
+   */
+  async retireUnmarked(cwd: string, path: string, confirm: string, expectedPlan: string, deleteBranch = false, signal?: AbortSignal) {
+    if (!/^[a-f0-9]{64}$/.test(expectedPlan)) refuse("Run plan first and provide its exact --expect-plan token")
+    return this.retireScope(cwd, { kind: "unmarked", path }, confirm, deleteBranch, signal, undefined, expectedPlan)
   }
 
   private async retireScope(cwd: string, scope: Scope, confirm: string, deleteBranch: boolean, signal?: AbortSignal, expectedReleases?: ReadonlyArray<string>, expectedPlan?: string) {
