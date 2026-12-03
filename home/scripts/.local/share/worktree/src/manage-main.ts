@@ -14,7 +14,8 @@ const runner: ManagerRunner = (command, args, signal) => Effect.runPromise(
     return yield* service.capture(command, args).pipe(
       Effect.map((r) => ({ code: 0, stdout: r.stdout })),
       Effect.catchTag("ProcessError", (r) => Effect.succeed({ code: r.exitCode, stdout: r.stdout })),
-      Effect.timeout("60 seconds")
+      // provision retire runs the repository's teardown and removes Docker resources and leases.
+      Effect.timeout(command === "provision" && args[0] === "retire" ? "10 minutes" : "60 seconds")
     )
   }).pipe(Effect.provide(ProcessLive)), { signal }
 )
@@ -26,7 +27,7 @@ try {
   })
   const command = positionals[0]
   if (values.help) {
-    console.log("worktree-manage list --cwd SOURCE\nworktree-manage plan|renew|retire --cwd SOURCE --path CANONICAL_TARGET --workspace ID\nrenew: --ttl 7d; retire: --confirm CANONICAL_TARGET --expect-plan TOKEN_FROM_PLAN [--delete-branch]\nHerdr-free (worktree checkout): worktree-manage plan-checkout --cwd SOURCE --path CANONICAL_TARGET\n  worktree-manage retire-checkout --cwd SOURCE --path CANONICAL_TARGET --confirm CANONICAL_TARGET --expect-plan TOKEN_FROM_PLAN [--delete-branch]\n  --unmarked: for linked checkouts without the ownership marker (Herdr/Pi-made) whose Herdr workspace is gone;\n  Herdr is queried read-only and must show no workspace, pane or agent there (fails closed).\n  No OpenCode session checks: the caller must not retire a checkout with working sessions.\nJSON output only. No automatic retries; inspect ~/.local/state/worktree-manager receipts.")
+    console.log("worktree-manage list --cwd SOURCE\nworktree-manage plan|renew|retire --cwd SOURCE --path CANONICAL_TARGET --workspace ID\nrenew: --ttl 7d; retire: --confirm CANONICAL_TARGET --expect-plan TOKEN_FROM_PLAN [--delete-branch]\nHerdr-free (worktree checkout): worktree-manage plan-checkout --cwd SOURCE --path CANONICAL_TARGET\n  worktree-manage retire-checkout --cwd SOURCE --path CANONICAL_TARGET --confirm CANONICAL_TARGET --expect-plan TOKEN_FROM_PLAN [--delete-branch]\n  --unmarked: for linked checkouts without the ownership marker (Herdr/Pi-made) whose Herdr workspace is gone;\n  Herdr is queried read-only and must show no workspace, pane or agent there (fails closed).\n  No OpenCode session checks: the caller must not retire a checkout with working sessions.\n  Cleanup before git worktree remove: provision retire (teardown, dev.checkout Docker resources, leases)\n  when provision contract lists retire, else provision db release per lease (plan reports which).\nJSON output only. No automatic retries; inspect ~/.local/state/worktree-manager receipts.")
   } else if (command === "plan-checkout" || command === "retire-checkout") {
     // Herdr-free: never needs HERDR_* identity; only --unmarked asks Herdr, read-only. Explicit source required.
     if (positionals.length !== 1) throw new ManagerError("Expected exactly one command")

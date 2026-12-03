@@ -359,12 +359,37 @@ ownership marker)`), and one whose git dir is not under `<common>/worktrees/` to
 `HERDR_ENV` and never calls Herdr; `--cwd` is required. Inventory comes from
 `git worktree list --porcelain -z` plus `provision db` leases. Same guarantees as the Herdr
 path: canonical exact target, primary/current/detached/locked/prunable/dirty refused,
-token pins repository, branch, HEAD and lease IDs (separate token domain from Herdr
-plans), every lease checked before any release, full re-checks before each release
-and before removal, private receipts. It then runs `git worktree remove` **without**
-`--force` (Git also refuses modified or untracked files; ignored files such as
+token pins repository, branch, HEAD, lease IDs and the cleanup (below; separate token
+domain from Herdr plans), every lease checked before any cleanup, full re-checks before
+cleanup and before removal, private receipts. It then runs `git worktree remove`
+**without** `--force` (Git also refuses modified or untracked files; ignored files such as
 `.env.local` are removed with the checkout). The branch is kept; `--delete-branch` uses
 only `git branch -d`.
+
+**Cleanup before removal.** When `provision contract` lists `retire` (provision >= 0.10.0),
+the checkout is cleaned up by one `provision retire --repo <canonical path>
+--non-interactive --json` (bounded at 10 minutes): the repository's `provision.teardown`,
+Docker containers and named volumes labelled `dev.checkout=<path>`, and every recorded lease,
+under the checkout lock `provision env` takes. Otherwise each lease is released with
+`provision db release`, as before. `plan-checkout` reports which as `cleanup`
+(`provision-retire` or `db-release`) and its `releases` list every lease recorded for the
+path; Docker resources and teardown are only known once `provision retire` ran. A
+`provision contract` that fails or answers unexpectedly refuses (nothing changed).
+`provision retire` exiting nonzero (or a result contradicting its exit code) stops the
+retirement with the checkout kept: `provision retire failed (<reason>)`, its stable
+`reason` (`locked`, `teardown-failed`, …; never its free-text `error`), recorded in the
+receipt. Rerunning `provision retire` resumes it; then archive the receipt and plan again.
+Docker `unchecked` (Docker unavailable) still retires. The result adds `cleanup`, and with
+`provision-retire` the `docker` report:
+
+```json
+{"status":"retired","path":"/canonical/target","cleanup":"provision-retire","released":["default","test"],
+ "docker":{"status":"checked","containers":["app-pg-1a2b"],"volumes":["app-pg-1a2b"]},"branch":"kept","receipt":"…"}
+```
+
+Projects that label per-checkout Docker resources with something other than
+`dev.checkout` (o-o's `o-o.test-pg`, yolk's `yolk.test-pg`) are not cleaned up by this; their
+callers keep their own backstop until they switch labels.
 
 **No agent checks.** Herdr is not consulted, so the caller (OpenCode, Vltra) must not
 retire a checkout that still has working sessions. Herdr-created worktrees carry no
@@ -385,8 +410,8 @@ whose Herdr workspace was closed (plain linked Git worktrees by then), and plain
 Herdr-free path above checks and does applies unchanged (canonical exact linked checkout
 with its git dir under `<common>/worktrees/`, primary/current-or-parent/detached/bare/
 locked/prunable/dirty refused, ignored provisioning files not dirt, token pinning
-repository, branch, HEAD and leases, every lease checked before any release, releases
-through `provision db`, private receipts, `git worktree remove` without `--force`, branch
+repository, branch, HEAD, leases and cleanup, every lease checked before any cleanup,
+cleanup through `provision retire` (or `provision db` releases) before removal, private receipts, `git worktree remove` without `--force`, branch
 kept, `--delete-branch` only `git branch -d`), except the marker rule, reversed: a
 checkout that **has** a marker for its branch is refused (`retire it without
 --unmarked`), so each checkout has one path. Tokens are a separate domain from both
@@ -416,7 +441,8 @@ worktree-manage retire --cwd /canonical/source --path /canonical/target --worksp
 ```
 
 (`plan-checkout`/`retire-checkout`, with or without `--unmarked`, are the Herdr-free
-commands above; `--unmarked` is refused on these.)
+commands above; `--unmarked` is refused on these. Unlike them, `retire` here still
+releases leases with `provision db release`: no teardown and no Docker cleanup.)
 
 Retirement keeps the Git branch by default. Optional `--delete-branch` uses only
 `git branch -d`; squash-merged/unmerged branches are retained and reported, never
@@ -437,7 +463,7 @@ targets are refused. All agent kinds are considered. Both default/test plus any
 extra recorded leases are checked before deletion; live/missing leases are released
 through `provision db` before Herdr removes the workspace and checkout. Full checks
 repeat before each release and immediately before removal. Commands have bounded
-60-second deadlines; cancellation waits for descendant SIGKILL cleanup.
+60-second deadlines (`provision retire`: 10 minutes); cancellation waits for descendant SIGKILL cleanup.
 
 Mutation journals live in `~/.local/state/worktree-manager`: private directory,
 mode-0600 append-only receipts synced **before** irreversible commands. Completed

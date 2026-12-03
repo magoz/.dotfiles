@@ -61,7 +61,7 @@ try {
   // Real CLIs from this checkout; fake provisioning/database tools.
   script('worktree', `exec ${JSON.stringify(bun)} ${JSON.stringify(path.join(worktreeSource, 'main.ts'))} "$@"`);
   script('worktree-manage', `exec ${JSON.stringify(bun)} ${JSON.stringify(path.join(worktreeSource, 'manage-main.ts'))} "$@"`);
-  script('provision', `case "$1" in env) printf '%s\\n' "$*" >> ${JSON.stringify(log)}; sleep ${PROVISION_DELAY_SECONDS};; db) case "$2" in list) echo '[]';; status) printf '{"status":"none","lease":"%s","worktree":"%s"}' "$7" "$4"; exit 1;; *) exit 2;; esac;; *) exit 2;; esac`);
+  script('provision', `case "$1" in env) printf '%s\\n' "$*" >> ${JSON.stringify(log)}; sleep ${PROVISION_DELAY_SECONDS};; db) case "$2" in list) echo '[]';; status) printf '{"status":"none","lease":"%s","worktree":"%s"}' "$7" "$4"; exit 1;; *) exit 2;; esac;; contract) echo '{"contractVersion":1,"commands":["contract","env","db","retire"]}';; retire) printf '%s\\n' "$*" >> ${JSON.stringify(log)}; printf '{"status":"retired","checkout":"%s","teardown":{"status":"none","commands":0},"docker":{"status":"unchecked","reason":"docker unavailable","containers":[],"volumes":[]},"leases":{"status":"checked","released":[]}}' "$3";; *) exit 2;; esac`);
 
   const configDirectory = path.join(dirs.config, 'opencode');
   mkdirSync(configDirectory, { recursive: true });
@@ -170,12 +170,14 @@ try {
     assert.equal(removed.status, 204, JSON.stringify(removed.body));
     assert.equal(existsSync(directory), false);
   }
+  assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n').filter((line) => line.startsWith('retire ')),
+    [destination, second].map((directory) => `retire --repo ${directory} --non-interactive --json`));
   assert.match(git(repo, 'branch', '--list'), /feat\/integration/);
   const after = await request('GET', `/api/worktree?projectID=${encodeURIComponent(projectID)}`);
   assert.equal(after.body.some((entry) => entry.strategy === 'dotfiles'), false);
   const receipts = path.join(dirs.home, '.local', 'state', 'worktree-manager');
   assert.equal(execFileSync('sh', ['-c', `ls ${JSON.stringify(receipts)} | grep -c complete.jsonl`], { encoding: 'utf8' }).trim(), '2');
-  step('worktree.remove retired both checkouts (branches kept, receipts archived)');
+  step('worktree.remove retired both checkouts through provision retire (branches kept, receipts archived)');
   console.log('integration: PASS');
 } catch (error) {
   console.error('integration: FAIL');

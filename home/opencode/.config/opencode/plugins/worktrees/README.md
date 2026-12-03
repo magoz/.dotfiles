@@ -110,8 +110,9 @@ checkout's `.git` file (`gitdir: …`); `worktree-manage` checks it authoritativ
 - `force: true` is **refused** (no `forceRequired` signal, so the TUI shows an error).
 - The primary checkout is derived from the target's Git common directory, then
   `worktree-manage plan-checkout` → `retire-checkout --confirm <dir> --expect-plan <token>`:
-  refuses dirty/primary/current/locked/non-canonical checkouts, releases recorded
-  `provision db` leases, then `git worktree remove` (never `--force`), keeps the branch,
+  refuses dirty/primary/current/locked/non-canonical checkouts, cleans up with
+  `provision retire` (teardown, `dev.checkout` Docker resources, leases; older provision:
+  `provision db release` per lease), then `git worktree remove` (never `--force`), keeps the branch,
   writes private receipts under `~/.local/state/worktree-manager`.
 - Errors include only worktree-manage's sanitized `worktree-manage: …` refusal line.
 - **No agent checks.** OpenCode/Vltra must not delete a worktree that still has working

@@ -6,7 +6,8 @@ import { tmpdir } from "node:os"
 import { WorktreeManager, parseWorktreePorcelain, type ManagerRunner } from "../src/manager"
 import { MARKER_FILE, writeMarker } from "../src/marker"
 
-// Herdr-free retirement of `worktree checkout` checkouts: real Git, fake `provision db`.
+// Herdr-free retirement of `worktree checkout` checkouts: real Git, fake `provision`
+// (`db`, `contract`, `retire`). Fixtures default to a provision without `retire` (db releases).
 const directories: string[] = []
 afterEach(async () => { for (const dir of directories.splice(0)) await rm(dir, { recursive: true, force: true }) })
 
@@ -17,7 +18,20 @@ const git = async (args: ReadonlyArray<string>) => {
 
 const gitDir = async (checkout: string) => (await git(["-C", checkout, "rev-parse", "--absolute-git-dir"])).stdout.trim()
 
-async function fixture(leaseState: ReadonlyArray<readonly [string, "live" | "missing"]> = [["test", "live"], ["default", "live"]], marked = true) {
+interface ProvisionState {
+  /** `provision contract` lists `retire`. */
+  retire: boolean
+  /** `provision contract` answers. */
+  contract: boolean
+  /** What `provision retire` finds labelled `dev.checkout=<target>`; `null`: Docker unavailable. */
+  docker: { containers: string[]; volumes: string[] } | null
+  /** A `reason` makes `provision retire` fail (exit 2) after removing nothing. */
+  failure: string | null
+  /** Whether the checkout still existed when `provision retire` ran. */
+  ranWithCheckout: boolean[]
+}
+
+async function fixture(leaseState: ReadonlyArray<readonly [string, "live" | "missing"]> = [["test", "live"], ["default", "live"]], marked = true, retire = false) {
   const dir = await realpath(await mkdtemp(join(tmpdir(), "checkout-manager-"))); directories.push(dir)
   const source = join(dir, "repo"), target = join(dir, "repo-feat-x"), receipts = join(dir, "receipts")
   await mkdir(source)
@@ -32,6 +46,7 @@ async function fixture(leaseState: ReadonlyArray<readonly [string, "live" | "mis
   const leases = new Map<string, "live" | "missing">(leaseState)
   // Herdr as the unmarked path sees it; `down` until a test brings it up (the marked path never asks).
   const herdr: HerdrState = { down: true, worktrees: [], workspaces: [], panes: [], agents: [] }
+  const provision: ProvisionState = { retire, contract: true, docker: { containers: [], volumes: [] }, failure: null, ranWithCheckout: [] }
   const runner: ManagerRunner = async (provisionOrOther, provisionArgs) => {
     const db = provisionOrOther === "provision" && provisionArgs[0] === "db"
     const command = db ? "provision db" : provisionOrOther
@@ -39,6 +54,10 @@ async function fixture(leaseState: ReadonlyArray<readonly [string, "live" | "mis
     calls.push([command, ...args])
     if (command === "git") return git(args)
     if (command === "herdr") return answerHerdr(herdr, args)
+    if (command === "provision" && args[0] === "contract") return provision.contract
+      ? { code: 0, stdout: JSON.stringify({ contractVersion: 1, commands: ["contract", "env", "db", ...(provision.retire ? ["retire"] : [])] }) }
+      : { code: 2, stdout: "" }
+    if (command === "provision" && args[0] === "retire" && provision.retire) return answerRetire(provision, leases, target, args)
     if (command !== "provision db") return { code: 127, stdout: "" }
     const name = args[args.indexOf("--lease") + 1] ?? ""
     const status = leases.get(name) ?? "none"
@@ -54,7 +73,22 @@ async function fixture(leaseState: ReadonlyArray<readonly [string, "live" | "mis
     return { code: 2, stdout: "" }
   }
   const manager = new WorktreeManager(runner, receipts)
-  return { dir, source, target, receipts, calls, leases, runner, manager, herdr }
+  return { dir, source, target, receipts, calls, leases, runner, manager, herdr, provision }
+}
+
+/** `provision retire --repo <target> --non-interactive --json`, as provision 0.10.0 answers it. */
+const answerRetire = (state: ProvisionState, leases: Map<string, "live" | "missing">, target: string, args: ReadonlyArray<string>) => {
+  if (JSON.stringify(args) !== JSON.stringify(["retire", "--repo", target, "--non-interactive", "--json"])) return { code: 1, stdout: "" }
+  state.ranWithCheckout.push(existsSync(target))
+  const steps = { checkout: target, teardown: { status: "ran", commands: 1 } }
+  if (state.failure) return { code: 2, stdout: JSON.stringify({ status: "failed", reason: state.failure, error: "holder at https://SECRET.invalid", ...steps,
+    docker: { status: "not-run", containers: [], volumes: [] }, leases: { status: "not-run", released: [] } }) }
+  const released = [...leases].map(([lease, status]) => ({ lease, status: status === "missing" ? "already-gone" : "released", branch_name: `agent/${lease}`, branch_id: `id-${lease}` }))
+  leases.clear()
+  const docker = state.docker
+    ? { status: "checked", containers: state.docker.containers.map((name, i) => ({ id: `c${i}`, name })), volumes: state.docker.volumes }
+    : { status: "unchecked", reason: "docker not installed at https://SECRET.invalid", containers: [], volumes: [] }
+  return { code: 0, stdout: JSON.stringify({ status: "retired", ...steps, docker, leases: { status: "checked", released } }) }
 }
 
 interface HerdrState {
@@ -76,8 +110,8 @@ const answerHerdr = (state: HerdrState, args: ReadonlyArray<string>) => {
   return result ? { code: 0, stdout: JSON.stringify({ id: `cli:${noun}:list`, result }) } : { code: 2, stdout: "" }
 }
 /** An unmarked (Herdr/Pi-made) checkout whose workspace is gone; Herdr up, with an idle Pi in the source only. */
-async function unmarkedFixture(leaseState?: ReadonlyArray<readonly [string, "live" | "missing"]>) {
-  const f = await fixture(leaseState, false)
+async function unmarkedFixture(leaseState?: ReadonlyArray<readonly [string, "live" | "missing"]>, retire = false) {
+  const f = await fixture(leaseState, false, retire)
   Object.assign(f.herdr, {
     down: false,
     worktrees: [{ path: f.source, open_workspace_id: "w1" }, { path: f.target, open_workspace_id: null }],
@@ -87,7 +121,7 @@ async function unmarkedFixture(leaseState?: ReadonlyArray<readonly [string, "liv
   })
   return f
 }
-const mutations = (calls: string[][]) => calls.filter((c) => c.includes("release") || c.includes("remove") || (c.includes("branch") && c.includes("-d")))
+const mutations = (calls: string[][]) => calls.filter((c) => c.includes("release") || c.includes("retire") || c.includes("remove") || (c.includes("branch") && c.includes("-d")))
 
 test("porcelain parser reads branches and flags; rejects malformed output", () => {
   const parsed = parseWorktreePorcelain("worktree /r\0HEAD a\0branch refs/heads/main\0\0worktree /r-x\0HEAD b\0detached\0locked reason\0\0")
@@ -105,8 +139,11 @@ test("plan + retire releases leases, removes via git without force, keeps the br
   const plan = await f.manager.planCheckout(f.source, f.target)
   expect(plan.path).toBe(f.target)
   expect(plan.releases).toEqual(["test", "default"])
+  expect(plan.cleanup).toBe("db-release")
   const result = await f.manager.retireCheckout(f.source, f.target, f.target, plan.token)
-  expect(result).toMatchObject({ status: "retired", path: f.target, released: ["test", "default"], branch: "kept" })
+  expect(result).toMatchObject({ status: "retired", path: f.target, cleanup: "db-release", released: ["test", "default"], branch: "kept" })
+  expect(result).not.toHaveProperty("docker")
+  expect(f.calls.some((c) => c[0] === "provision" && c[1] === "retire")).toBe(false)
   expect(existsSync(f.target)).toBe(false)
   expect((await git(["-C", f.source, "branch", "--list", "feat/x"])).stdout).toContain("feat/x")
   const changes = mutations(f.calls)
@@ -190,7 +227,7 @@ test("git worktree remove failure is recorded and blocks a blind retry", async (
 test("worktree-manage CLI: Herdr-free commands need no HERDR_ENV and refuse Herdr-only options", async () => {
   const f = await fixture([])
   const bin = join(f.dir, "bin"); await mkdir(bin)
-  await writeFile(join(bin, "provision"), `#!/bin/sh\n[ "$1" = db ] || exit 2\ncase "$2" in list) echo '[]';; status) printf '{"status":"none","lease":"%s","worktree":"%s"}' "$7" "$4"; exit 1;; *) exit 2;; esac\n`)
+  await writeFile(join(bin, "provision"), `#!/bin/sh\n[ "$1" = contract ] && { echo '{"contractVersion":1,"commands":["contract","env","db"]}'; exit 0; }\n[ "$1" = db ] || exit 2\ncase "$2" in list) echo '[]';; status) printf '{"status":"none","lease":"%s","worktree":"%s"}' "$7" "$4"; exit 1;; *) exit 2;; esac\n`)
   await chmod(join(bin, "provision"), 0o755)
   const home = join(f.dir, "home"); await mkdir(home)
   const cli = async (...args: string[]) => {
@@ -344,7 +381,7 @@ test("unmarked: dirty, primary and current targets are refused; marked checkouts
 test("worktree-manage CLI --unmarked plans and retires through a read-only Herdr; refused elsewhere", async () => {
   const f = await fixture([], false)
   const bin = join(f.dir, "bin"); await mkdir(bin)
-  await writeFile(join(bin, "provision"), `#!/bin/sh\n[ "$1" = db ] || exit 2\ncase "$2" in list) echo '[]';; status) printf '{"status":"none","lease":"%s","worktree":"%s"}' "$7" "$4"; exit 1;; *) exit 2;; esac\n`)
+  await writeFile(join(bin, "provision"), `#!/bin/sh\n[ "$1" = contract ] && { echo '{"contractVersion":1,"commands":["contract","env","db"]}'; exit 0; }\n[ "$1" = db ] || exit 2\ncase "$2" in list) echo '[]';; status) printf '{"status":"none","lease":"%s","worktree":"%s"}' "$7" "$4"; exit 1;; *) exit 2;; esac\n`)
   await writeFile(join(bin, "herdr"), `#!/bin/sh\necho "$*" >> "${join(f.dir, "herdr.log")}"\n[ "$2" = list ] || exit 2\ncase "$1" in worktree) echo '{"result":{"type":"worktree_list","worktrees":[]}}';; workspace) echo '{"result":{"type":"workspace_list","workspaces":[]}}';; pane) echo '{"result":{"type":"pane_list","panes":[]}}';; agent) echo '{"result":{"type":"agent_list","agents":[]}}';; *) exit 2;; esac\n`)
   await chmod(join(bin, "provision"), 0o755); await chmod(join(bin, "herdr"), 0o755)
   const home = join(f.dir, "home"); await mkdir(home)
@@ -368,4 +405,133 @@ test("worktree-manage CLI --unmarked plans and retires through a read-only Herdr
   expect(JSON.parse(retired.stdout)).toMatchObject({ status: "retired", path: f.target, released: [], branch: "kept" })
   expect(existsSync(f.target)).toBe(false)
   expect((await readFile(join(f.dir, "herdr.log"), "utf8")).trim().split("\n").every((line) => line.split(" ")[1] === "list")).toBe(true)
+})
+
+const provisionRetireCall = (f: { target: string }) => ["provision", "retire", "--repo", f.target, "--non-interactive", "--json"]
+
+test("provision retire: runs before git worktree remove instead of db release; reports leases and Docker resources", async () => {
+  const f = await fixture([["test", "missing"], ["default", "live"]], true, true)
+  f.provision.docker = { containers: ["repo-feat-x-pg"], volumes: ["repo-feat-x-pgdata"] }
+  const plan = await f.manager.planCheckout(f.source, f.target)
+  expect(plan).toMatchObject({ path: f.target, releases: ["test", "default"], cleanup: "provision-retire" })
+  const result = await f.manager.retireCheckout(f.source, f.target, f.target, plan.token)
+  expect(result).toMatchObject({ status: "retired", path: f.target, cleanup: "provision-retire", released: ["test", "default"],
+    docker: { status: "checked", containers: ["repo-feat-x-pg"], volumes: ["repo-feat-x-pgdata"] }, branch: "kept" })
+  expect(mutations(f.calls)).toEqual([provisionRetireCall(f), ["git", "-C", f.source, "worktree", "remove", f.target]])
+  expect(f.provision.ranWithCheckout).toEqual([true])
+  expect(existsSync(f.target)).toBe(false)
+  expect(f.calls.some((c) => c[0] === "herdr")).toBe(false)
+  const receipt = await readFile(result.receipt, "utf8")
+  expect(receipt).toContain('"provision-retired"'); expect(receipt).toContain("container:repo-feat-x-pg"); expect(receipt).toContain("lease:default")
+  expect(receipt).not.toContain("SECRET")
+})
+
+test("provision retire: Docker unavailable (unchecked) still retires; checkouts without leases still run it", async () => {
+  const f = await fixture([], true, true)
+  f.provision.docker = null
+  const plan = await f.manager.planCheckout(f.source, f.target)
+  expect(plan).toMatchObject({ releases: [], cleanup: "provision-retire" })
+  const result = await f.manager.retireCheckout(f.source, f.target, f.target, plan.token)
+  expect(result).toMatchObject({ cleanup: "provision-retire", released: [], docker: { status: "unchecked", containers: [], volumes: [] } })
+  expect(JSON.stringify(result)).not.toContain("SECRET")
+  expect(mutations(f.calls)[0]).toEqual(provisionRetireCall(f))
+  expect(existsSync(f.target)).toBe(false)
+})
+
+test("provision retire: a failure (exit 2) keeps the checkout, reports only its reason, and blocks a blind retry", async () => {
+  const f = await fixture([["default", "live"]], true, true)
+  f.provision.failure = "locked"
+  const plan = await f.manager.planCheckout(f.source, f.target)
+  const failure = f.manager.retireCheckout(f.source, f.target, f.target, plan.token)
+  await expect(failure).rejects.toThrow("provision retire failed (locked)")
+  await expect(failure).rejects.not.toThrow("SECRET")
+  expect(existsSync(f.target)).toBe(true)
+  expect(f.calls.some((c) => c[0] === "git" && c.includes("remove"))).toBe(false)
+  expect(f.calls.some((c) => c[0] === "provision db" && c[1] === "release")).toBe(false)
+  const [name] = await readdir(f.receipts)
+  const receipt = await readFile(join(f.receipts, name ?? ""), "utf8")
+  expect(receipt).toContain('"provision-retire-failed"'); expect(receipt).toContain('"locked"'); expect(receipt).not.toContain("SECRET")
+  await expect(f.manager.retireCheckout(f.source, f.target, f.target, plan.token)).rejects.toThrow("Existing receipt")
+})
+
+test("provision retire: an exit code that contradicts the result, or unknown output, keeps the checkout", async () => {
+  const cases: ReadonlyArray<(stdout: string, code: number | null) => { code: number | null; stdout: string }> = [
+    (stdout) => ({ code: 2, stdout }), // "retired" but exit 2
+    () => ({ code: 0, stdout: JSON.stringify({ status: "failed", reason: "docker-failed" }) }),
+    () => ({ code: 0, stdout: "provision retire: done" }),
+    () => ({ code: 1, stdout: "" })
+  ]
+  for (const answer of cases) {
+    const f = await fixture([["default", "live"]], true, true)
+    const plan = await f.manager.planCheckout(f.source, f.target)
+    const odd: ManagerRunner = async (command, args, signal) => {
+      const result = await f.runner(command, args, signal)
+      return command === "provision" && args[0] === "retire" ? answer(result.stdout, result.code) : result
+    }
+    await expect(new WorktreeManager(odd, f.receipts).retireCheckout(f.source, f.target, f.target, plan.token)).rejects.toThrow()
+    expect(existsSync(f.target)).toBe(true)
+    expect(f.calls.some((c) => c[0] === "git" && c.includes("remove"))).toBe(false)
+  }
+})
+
+test("provision retire: the plan token pins the cleanup; contract unavailable fails closed", async () => {
+  const f = await fixture([["default", "live"]])
+  const plan = await f.manager.planCheckout(f.source, f.target)
+  expect(plan.cleanup).toBe("db-release")
+  f.provision.retire = true // provision upgraded between plan and retire
+  await expect(f.manager.retireCheckout(f.source, f.target, f.target, plan.token)).rejects.toThrow("identity plan changed")
+  f.provision.contract = false
+  await expect(f.manager.planCheckout(f.source, f.target)).rejects.toThrow("Command failed")
+  expect(mutations(f.calls)).toHaveLength(0)
+  expect(existsSync(f.target)).toBe(true)
+})
+
+test("provision retire --unmarked: Herdr read-only checks, then provision retire, then git worktree remove", async () => {
+  const f = await unmarkedFixture([["default", "live"]], true)
+  const plan = await f.manager.planUnmarked(f.source, f.target)
+  expect(plan).toMatchObject({ path: f.target, releases: ["default"], cleanup: "provision-retire" })
+  const result = await f.manager.retireUnmarked(f.source, f.target, f.target, plan.token)
+  expect(result).toMatchObject({ status: "retired", cleanup: "provision-retire", released: ["default"], docker: { status: "checked" }, branch: "kept" })
+  expect(mutations(f.calls)).toEqual([provisionRetireCall(f), ["git", "-C", f.source, "worktree", "remove", f.target]])
+  expect(f.calls.filter((c) => c[0] === "herdr").every((c) => c[2] === "list")).toBe(true)
+  // A Herdr pane opening there before provision retire stops it.
+  const g = await unmarkedFixture([["default", "live"]], true)
+  const token = (await g.manager.planUnmarked(g.source, g.target)).token
+  g.herdr.panes.push({ pane_id: "w1:p9", workspace_id: "w1", cwd: g.target })
+  await expect(g.manager.retireUnmarked(g.source, g.target, g.target, token)).rejects.toThrow("pane or agent runs")
+  expect(mutations(g.calls)).toHaveLength(0)
+})
+
+test("worktree-manage CLI: retire-checkout through provision retire prints released leases and Docker resources", async () => {
+  const f = await fixture([])
+  const bin = join(f.dir, "bin"); await mkdir(bin)
+  const log = join(f.dir, "provision.log")
+  await writeFile(join(bin, "provision"), `#!/bin/sh
+echo "$*" >> "${log}"
+case "$1" in
+  contract) echo '{"contractVersion":1,"commands":["contract","env","db","retire"]}';;
+  db) case "$2" in list) echo '[]';; status) printf '{"status":"none","lease":"%s","worktree":"%s"}' "$7" "$4"; exit 1;; *) exit 2;; esac;;
+  retire) printf '{"status":"retired","checkout":"%s","teardown":{"status":"none","commands":0},"docker":{"status":"checked","containers":[{"id":"c1","name":"pg-x"}],"volumes":["pg-x-data"]},"leases":{"status":"checked","released":[{"lease":"default","status":"already-gone","branch_name":"agent/x","branch_id":"br-x"}]}}' "$3";;
+  *) exit 2;;
+esac
+`)
+  await chmod(join(bin, "provision"), 0o755)
+  const home = join(f.dir, "home"); await mkdir(home)
+  const cli = async (...args: string[]) => {
+    const child = Bun.spawn([process.execPath, resolve(import.meta.dir, "../src/manage-main.ts"), ...args], {
+      env: { PATH: `${bin}:${process.env.PATH}`, HOME: home }, stdout: "pipe", stderr: "pipe"
+    })
+    const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
+    return { stdout, stderr, code }
+  }
+  const plan = await cli("plan-checkout", "--cwd", f.source, "--path", f.target)
+  expect(plan.code).toBe(0)
+  const { token, cleanup } = JSON.parse(plan.stdout)
+  expect(cleanup).toBe("provision-retire")
+  const retired = await cli("retire-checkout", "--cwd", f.source, "--path", f.target, "--confirm", f.target, "--expect-plan", token)
+  expect(retired.code).toBe(0)
+  expect(JSON.parse(retired.stdout)).toMatchObject({ status: "retired", cleanup: "provision-retire", released: ["default"],
+    docker: { status: "checked", containers: ["pg-x"], volumes: ["pg-x-data"] }, branch: "kept" })
+  expect(existsSync(f.target)).toBe(false)
+  expect(await readFile(log, "utf8")).toContain(`retire --repo ${f.target} --non-interactive --json`)
 })

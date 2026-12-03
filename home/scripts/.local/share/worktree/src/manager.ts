@@ -55,6 +55,16 @@ const LeaseStatus = Schema.Struct({ status: Schema.Literal("live", "missing", "n
   lease: LeaseName, worktree: Path, branch_id: Schema.optional(ID), releasable: Schema.optional(Schema.Boolean) })
 const Released = Schema.Struct({ status: Schema.Literal("released", "already-gone"), lease: LeaseName, branch_id: ID })
 const Renewed = Schema.Struct({ status: Schema.Literal("renewed"), lease: LeaseName, expires_at: Text })
+const Contract = Schema.Struct({ commands: Schema.Array(Schema.String) })
+// `provision retire --json`: only what this caller reports. Free-text fields (`error`, Docker's
+// `reason`) are never read, so they can never reach output or receipts.
+const RetireReason = Schema.String.pipe(Schema.filter((s) => /^[a-z][a-z-]{0,63}$/.test(s)))
+const ProvisionRetire = Schema.Union(
+  Schema.Struct({ status: Schema.Literal("retired"), checkout: Path,
+    docker: Schema.Struct({ status: Schema.Literal("checked", "unchecked"), containers: Schema.Array(Schema.Struct({ name: Text })), volumes: Schema.Array(Text) }),
+    leases: Schema.Struct({ status: Schema.Literal("checked"), released: Schema.Array(Schema.Struct({ lease: LeaseName, status: Schema.Literal("released", "already-gone") })) }) }),
+  Schema.Struct({ status: Schema.Literal("failed"), reason: RetireReason })
+)
 
 export interface CommandResult { readonly code: number | null; readonly stdout: string }
 export type ManagerRunner = (command: string, args: ReadonlyArray<string>, signal?: AbortSignal) => Promise<CommandResult>
@@ -85,7 +95,19 @@ export interface ManagedCheckout {
 export interface Inventory { readonly source: string; readonly root: string; readonly worktrees: ReadonlyArray<ManagedCheckout> }
 export interface Target { readonly path: string; readonly workspace: string }
 export interface Plan extends Target { readonly releases: ReadonlyArray<string>; readonly token: string }
-export interface CheckoutPlan { readonly path: string; readonly releases: ReadonlyArray<string>; readonly token: string }
+/**
+ * How a retirement cleans up before the checkout is removed. `provision-retire`: one
+ * `provision retire` (the repository's teardown, Docker containers and volumes labelled
+ * `dev.checkout=<path>`, every lease), used by the Herdr-free paths when the installed
+ * `provision contract` lists `retire`. `db-release`: `provision db release` per lease (the Herdr
+ * path, and older provision).
+ */
+export type Cleanup = "provision-retire" | "db-release"
+export interface CheckoutPlan { readonly path: string; readonly releases: ReadonlyArray<string>; readonly cleanup: Cleanup; readonly token: string }
+export interface DockerRemoved { readonly status: "checked" | "unchecked"; readonly containers: ReadonlyArray<string>; readonly volumes: ReadonlyArray<string> }
+type CleanupReport =
+  | { readonly cleanup: "db-release"; readonly released: ReadonlyArray<string> }
+  | { readonly cleanup: "provision-retire"; readonly released: ReadonlyArray<string>; readonly docker: DockerRemoved }
 /**
  * herdr: a Herdr workspace owns the checkout; agents are checked; Herdr removes it.
  * checkout: Herdr-free (`worktree checkout`); inventory from Git only, no agent
@@ -121,12 +143,12 @@ export class WorktreeManager {
   constructor(private readonly run: ManagerRunner,
     private readonly receiptDir = join(homedir(), ".local", "state", "worktree-manager")) {}
 
-  private async command(command: string, args: ReadonlyArray<string>, signal?: AbortSignal, allowStatusExit = false) {
+  private async command(command: string, args: ReadonlyArray<string>, signal?: AbortSignal, allowedExits: ReadonlyArray<number> = [0]) {
     signal?.throwIfAborted()
     let result: CommandResult
     try { result = await this.run(command, args, signal) }
     catch { return refuse("Command cancelled or unavailable; preserve resources and inspect receipt before retrying") }
-    if (result.code !== 0 && !(allowStatusExit && result.code === 1)) refuse("Command failed; preserve resources and inspect receipt before retrying")
+    if (result.code === null || !allowedExits.includes(result.code)) refuse("Command failed; preserve resources and inspect receipt before retrying")
     if (result.stdout.length > 1024 * 1024) refuse("Authoritative response exceeded limit")
     return result
   }
@@ -280,7 +302,7 @@ export class WorktreeManager {
     const statuses: Array<{ name: string; status: "live" | "missing" | "none"; id?: string }> = []
     // Query every lease before ANY release. Missing/none intentionally exit 1.
     for (const name of names) {
-      const result = await this.command("provision", ["db", "status", "--worktree", selected.path, "--json", "--lease", name], signal, true)
+      const result = await this.command("provision", ["db", "status", "--worktree", selected.path, "--json", "--lease", name], signal, [0, 1])
       const status = decode(LeaseStatus, result.stdout)
       const recorded = selected.leases.find((l) => l.name === name)
       if (status.lease !== name || status.worktree !== selected.path ||
@@ -301,16 +323,24 @@ export class WorktreeManager {
     return { ...state, statuses: await this.statuses(w, signal) }
   }
 
+  /** The Herdr path always releases leases itself; the Herdr-free paths use `provision retire` when offered. */
+  private async cleanup(scope: Scope, signal?: AbortSignal): Promise<Cleanup> {
+    if (scope.kind === "herdr") return "db-release"
+    const contract = await this.json(Contract, "provision", ["contract"], signal)
+    return contract.commands.includes("retire") ? "provision-retire" : "db-release"
+  }
+
   // Distinct token domains: a Herdr plan can never authorize a checkout retirement, or vice versa.
-  private token(scope: Scope, state: Awaited<ReturnType<WorktreeManager["retirement"]>>) {
+  // Herdr-free tokens also pin the cleanup, so a provision change after planning is refused.
+  private token(scope: Scope, state: Awaited<ReturnType<WorktreeManager["retirement"]>>, cleanup: Cleanup) {
     const identity = [state.inventory.root, state.selected.branch, state.head, state.statuses]
-    return fingerprint(scope.kind === "herdr" ? [scope.target, ...identity] : [scope.kind, scope.path, ...identity])
+    return fingerprint(scope.kind === "herdr" ? [scope.target, ...identity] : [scope.kind, scope.path, cleanup, ...identity])
   }
 
   async plan(cwd: string, target: Target, signal?: AbortSignal): Promise<Plan> {
     const scope: Scope = { kind: "herdr", target }
     const state = await this.retirement(cwd, scope, signal)
-    return { ...target, releases: state.statuses.filter((s) => s.status !== "none").map((s) => s.name), token: this.token(scope, state) }
+    return { ...target, releases: state.statuses.filter((s) => s.status !== "none").map((s) => s.name), token: this.token(scope, state, "db-release") }
   }
 
   /** Herdr-free plan for a `worktree checkout` checkout. No agent checks: callers own session safety. */
@@ -325,7 +355,10 @@ export class WorktreeManager {
 
   private async planPath(cwd: string, scope: Scope & { readonly kind: "checkout" | "unmarked" }, signal?: AbortSignal): Promise<CheckoutPlan> {
     const state = await this.retirement(cwd, scope, signal)
-    return { path: scope.path, releases: state.statuses.filter((s) => s.status !== "none").map((s) => s.name), token: this.token(scope, state) }
+    const cleanup = await this.cleanup(scope, signal)
+    // Every recorded lease of the path (provision retire releases all of them). Docker resources
+    // and teardown are known only once `provision retire` ran: the retirement reports them.
+    return { path: scope.path, releases: state.statuses.filter((s) => s.status !== "none").map((s) => s.name), cleanup, token: this.token(scope, state, cleanup) }
   }
 
   // Exclusive, append-only, fsync'd journal: a stale/incomplete attempt blocks reuse.
@@ -402,26 +435,20 @@ export class WorktreeManager {
     if (confirm !== target.path) refuse("Explicit confirmation must equal the canonical target path")
     const initial = await this.retirement(cwd, scope, signal)
     if (expectedReleases && JSON.stringify([...expectedReleases].sort()) !== JSON.stringify(initial.statuses.filter((s) => s.status !== "none").map((s) => s.name).sort())) refuse("Confirmed release plan changed")
-    if (expectedPlan && expectedPlan !== this.token(scope, initial)) refuse('Confirmed identity plan changed')
+    const cleanup = await this.cleanup(scope, signal)
+    if (expectedPlan && expectedPlan !== this.token(scope, initial, cleanup)) refuse('Confirmed identity plan changed')
     const snapshot = (state: typeof initial) => JSON.stringify([state.selected.branch, state.head, state.selected.leases, state.statuses])
     const receipt = await this.receipt(target, "retire")
-    const released: string[] = []
     try {
       await receipt.append('repository', [initial.inventory.root, initial.selected.branch ?? '', initial.head])
       await receipt.append("release-plan", initial.statuses.filter((s) => s.status !== "none").map((s) => `${s.name}:${s.id}`))
+      await receipt.append("cleanup", [cleanup])
       const fresh = await this.retirement(cwd, scope, signal)
       if (snapshot(fresh) !== snapshot(initial)) refuse("Target/leases changed; inspect receipt")
-      for (const lease of fresh.statuses.filter((s) => s.status !== "none")) {
-        // Full fresh identity, Git, ALL-agent and remaining-lease checks before each deletion.
-        const before = await this.retirement(cwd, scope, signal)
-        const expectedRemaining = fresh.selected.leases.filter((l) => !released.includes(l.name))
-        if (before.head !== initial.head || before.selected.branch !== initial.selected.branch || JSON.stringify(before.selected.leases) !== JSON.stringify(expectedRemaining)) refuse("Lease/branch identity changed; inspect receipt")
-        await receipt.append("pending-release", [lease.name, lease.id ?? 'unknown'])
-        const output = await this.json(Released, "provision", ["db", "release", "--worktree", target.path, "--json", "--lease", lease.name], signal)
-        if (output.lease !== lease.name || output.branch_id !== lease.id) refuse("Release identity mismatch; inspect receipt")
-        released.push(lease.name)
-        await receipt.append("released", [lease.name, lease.id ?? 'unknown'])
-      }
+      // Cleanup runs before the checkout is removed: provision retire needs it to exist.
+      const report: CleanupReport = cleanup === "provision-retire"
+        ? await this.provisionRetire(target.path, receipt, signal)
+        : { cleanup, released: await this.releaseLeases(cwd, scope, initial, fresh, receipt, signal) }
       await receipt.append("pending-remove")
       const final = await this.retirement(cwd, scope, signal)
       if (final.head !== initial.head || final.selected.branch !== initial.selected.branch || final.selected.leases.length || final.statuses.some((s) => s.status !== "none")) refuse("Target changed or leases remain; preserve checkout")
@@ -444,7 +471,47 @@ export class WorktreeManager {
         } catch { branch = "retained (not safely deletable, including squash merges)" }
         await receipt.append("branch", [branch])
       }
-      return { status: "retired", path: target.path, released, branch, receipt: await receipt.complete() }
+      return { status: "retired", path: target.path, ...report, branch, receipt: await receipt.complete() }
     } finally { await receipt.close() }
   }
+
+  private async releaseLeases(cwd: string, scope: Scope, initial: RetirementState, fresh: RetirementState, receipt: Receipt, signal?: AbortSignal) {
+    const released: string[] = []
+    for (const lease of fresh.statuses.filter((s) => s.status !== "none")) {
+      // Full fresh identity, Git, ALL-agent and remaining-lease checks before each deletion.
+      const before = await this.retirement(cwd, scope, signal)
+      const expectedRemaining = fresh.selected.leases.filter((l) => !released.includes(l.name))
+      if (before.head !== initial.head || before.selected.branch !== initial.selected.branch || JSON.stringify(before.selected.leases) !== JSON.stringify(expectedRemaining)) refuse("Lease/branch identity changed; inspect receipt")
+      await receipt.append("pending-release", [lease.name, lease.id ?? 'unknown'])
+      const output = await this.json(Released, "provision", ["db", "release", "--worktree", scopePath(scope), "--json", "--lease", lease.name], signal)
+      if (output.lease !== lease.name || output.branch_id !== lease.id) refuse("Release identity mismatch; inspect receipt")
+      released.push(lease.name)
+      await receipt.append("released", [lease.name, lease.id ?? 'unknown'])
+    }
+    return released
+  }
+
+  /**
+   * One `provision retire` (teardown, labelled Docker resources, every lease; idempotent, under the
+   * checkout lock `provision env` takes). A failed or inconsistent result keeps the checkout and
+   * reports only provision's stable `reason`; a rerun of `provision retire` resumes it.
+   */
+  private async provisionRetire(path: string, receipt: Receipt, signal?: AbortSignal): Promise<CleanupReport> {
+    await receipt.append("pending-provision-retire")
+    const result = await this.command("provision", ["retire", "--repo", path, "--non-interactive", "--json"], signal, [0, 2])
+    const outcome = decode(ProvisionRetire, result.stdout)
+    if (outcome.status === "failed" || result.code !== 0) {
+      const reason = outcome.status === "failed" ? outcome.reason : "inconsistent-exit"
+      await receipt.append("provision-retire-failed", [reason])
+      return refuse(`provision retire failed (${reason}); checkout preserved, inspect receipt; rerunning provision retire resumes it`)
+    }
+    if (outcome.checkout !== path) refuse("provision retire identity mismatch; inspect receipt")
+    const released = outcome.leases.released.map((l) => l.lease)
+    const docker: DockerRemoved = { status: outcome.docker.status, containers: outcome.docker.containers.map((c) => c.name), volumes: outcome.docker.volumes }
+    await receipt.append("provision-retired", [...released.map((l) => `lease:${l}`), `docker:${docker.status}`,
+      ...docker.containers.map((c) => `container:${c}`), ...docker.volumes.map((v) => `volume:${v}`)])
+    return { cleanup: "provision-retire", released, docker }
+  }
 }
+type RetirementState = Awaited<ReturnType<WorktreeManager["retirement"]>>
+type Receipt = Awaited<ReturnType<WorktreeManager["receipt"]>>
