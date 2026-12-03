@@ -1,26 +1,30 @@
 ---
 name: provision
-description: Use the provision CLI to make a checkout or worktree runnable (dependencies, Vercel link, env files, setup commands), manage disposable Neon databases for local checkouts, and prepare provision factory runs that create a project's provider resources. Use when a checkout needs env files or databases, when a repository's package.json has a "provision" key, or when the user mentions provision, factories, sandbox databases, or provisioning a new project.
+description: Use the provision CLI to make a checkout or worktree runnable (dependencies, Vercel link, env files, setup commands), clean up a worktree before deleting it (provision retire), manage disposable Neon databases for local checkouts, and prepare provision factory runs that create a project's provider resources. Use when a checkout needs env files or databases, when a repository's package.json has a "provision" key, or when the user mentions provision, factories, sandbox databases, or provisioning a new project.
 ---
 
 # provision
 
-`provision` has three modes:
+`provision` has these modes:
 
 - `provision env`: make a checkout runnable.
+- `provision retire`: clean up a linked worktree before it is deleted (the reverse of `env`).
 - `provision db`: manage disposable Neon database branches for local checkouts.
 - `provision factory`: create a project's provider resources and write scoped keys to Vercel.
 
 Run `provision <mode> --help` for every flag. The repository's root `package.json` `provision` key
-configures it (`appDir`, `setup`, `factory.steps`).
+configures it (`appDir`, `platform`, `env`, `setup`, `teardown`, `factory.steps`).
 
 ## What you may run, and what only the human may run
 
-| Command                                                           | Who                              |
-| ----------------------------------------------------------------- | -------------------------------- |
-| `provision env …`, `provision db …`, `provision contract`         | you                              |
-| `provision config list`, `provision config op-token status`       | you                              |
-| `provision factory …`, `provision config add/verify/op-token set` | **the human, in their terminal** |
+| Command                                                               | Who                              |
+| --------------------------------------------------------------------- | -------------------------------- |
+| `provision env …`, `provision retire …`, `provision db …`             | you                              |
+| `provision contract`                                                  | you                              |
+| `provision config list`, `provision config op-token status`           | you                              |
+| `provision config dev-token status`                                   | you                              |
+| `provision factory …`, `provision config add/verify/op-token set`     | **the human, in their terminal** |
+| `provision config dev-token set`, `provision config dev-token remove` | **the human, in their terminal** |
 
 Commands that read a factory's 1Password item need the operator's **provision passphrase**, typed
 on the terminal. That passphrase is the human's approval for using admin keys.
@@ -54,10 +58,27 @@ This installs dependencies, links the Vercel project, pulls Development into `.e
 leases), and runs `package.json` `provision.setup` (usually migrations). Without `--database` the
 env files keep whatever database Vercel provides; prefer `--database` for anything that writes data.
 
-- **Not a Vercel app** (warning): no `provision.appDir`/`provision.factory`, `vercel.json`, or
-  Vercel link in any checkout. Env files and databases are skipped; the install (when there is a
-  lockfile) and `provision.setup` still run. Expected for libraries and tools; for a Vercel app,
-  link it (below) or declare `provision.appDir`.
+- **Platform**: the summary's `platform:` line says how the app was classified: `vercel`,
+  `cloudflare`, or `none`. Vercel evidence (`provision.appDir`/`factory`, `vercel.json`, a Vercel
+  link in any checkout) wins over Cloudflare marker files at the app root (`alchemy.run.ts`,
+  `wrangler.toml`/`.json`/`.jsonc`); `package.json` `provision.platform` overrides both. A
+  `notice:` naming both means the app is mid-migration: ask the human which platform it deploys
+  to before suggesting `"platform"`.
+- **Cloudflare app**: dependencies, development values (`provision.env`, below), and
+  `provision.setup`. No Vercel link or pull, no Neon leases: `--database` is ignored
+  (informational line, exit 0) because deployed secrets come from the deploy tooling and
+  `provision.setup` creates the local databases. Don't run `vercel env` commands for it.
+- **Development values** (`package.json` `"provision": { "env": "op://<vault>/<item>" }`, not for
+  Vercel apps): every text or concealed field of that 1Password item whose title is a variable
+  name is written into `.env.local` before setup; other keys and comments in the file stay.
+  `warning: development values … not pulled` means no 1Password credentials (or 1Password could
+  not be read): setup still ran with the repository's fallbacks. Tell the human to run
+  `provision config dev-token set` in their terminal; you may run
+  `provision config dev-token status`. Never ask for, handle, or set the token yourself.
+- **Not a Vercel or Cloudflare app** (warning): Vercel env files and databases are skipped; the
+  install (when there is a lockfile), the 1Password values of `provision.env` (when declared), and
+  `provision.setup` still run. Expected for libraries and tools;
+  for a Vercel app, link it (below) or declare `provision.appDir`.
 - **Exit 3** (`{"status":"vercel_link_required",…}` on stderr): the app is not linked and the
   project is ambiguous. Rerun with `--source <already-linked checkout>` or
   `--vercel-project <name>` (a project in the Vercel CLI's current scope, see `vercel switch`);
@@ -68,9 +89,46 @@ env files keep whatever database Vercel provides; prefer `--database` for anythi
 - Never print `.env*` files or connection strings; they hold secrets. Check for a key with
   `grep -c '^KEY=' .env.local` instead of reading values.
 
+## Before deleting or moving a worktree
+
+```bash
+provision retire --repo "$(realpath <worktree>)" --non-interactive --json
+```
+
+It runs `package.json` `provision.teardown`, removes Docker containers and named volumes labelled
+`dev.checkout=<worktree path>` (exact match), and releases every `provision db` lease recorded for
+the worktree. It never deletes the worktree or its branch. Delete them only when it exits 0 with
+`"status": "retired"`, and then right away: a `provision env` in between recreates what was
+removed. `docker.status: "unchecked"` (Docker unavailable) still counts as retired; mention it,
+since labelled containers may remain.
+
+- **Exit 2** (`"status": "failed"`): keep the worktree. `reason` is a stable code, `error` the
+  explanation. `missing` means the worktree is already gone (nothing to do). Other refusals
+  (`primary`, `relative`, `not-canonical`, `subdirectory`, `locked`, `lease-records`,
+  `lease-config`, …) changed nothing; failures (`teardown-failed`, `docker-failed`,
+  `leases-failed`) stopped part way. Fix the cause and rerun: it resumes, even after teardown
+  removed `.env.local` (the lease profiles are saved in the Git directory first).
+- **`locked`**: `provision env` (or its setup), another `retire`, or a `provision db create` is
+  running there; wait and rerun. If nothing is running (a killed run left the lock), tell the human
+  the lock directory from `error`; they remove it.
+- **Broken teardown** (`teardown-failed` and the human agrees the repository's teardown is at
+  fault): rerun with `--skip-teardown`; labelled containers, volumes, and leases are still
+  removed.
+- **Moving a worktree**: labels and leases are keyed by its path. Run `provision retire` before
+  `git worktree move`, then `provision env` at the new path.
+- For a Cloudflare app, label every container and named volume the repository's setup creates
+  with `dev.checkout=<absolute canonical checkout path>`, or declare `provision.teardown`, so
+  `retire` cleans it up.
+
 ## Add or change an environment variable
 
-Vercel is the source of truth. `provision env` rewrites `.env.local` and `.env.test` from Vercel on
+For an app with `provision.env` (not on Vercel), the 1Password item is the source of truth: the
+human adds or changes the field (title = variable name, concealed for secrets) in the item
+`provision.env` names (in the development vault),
+then you rerun `provision env --repo <checkout> --skip-install --skip-setup`. Keys the repository
+writes into `.env.local` itself are left alone.
+
+For a Vercel app, Vercel is the source of truth. `provision env` rewrites `.env.local` and `.env.test` from Vercel on
 every run, so a value added only to a local file is lost. Add it to the Vercel project, then pull:
 
 ```bash
@@ -111,9 +169,10 @@ provision db release --worktree <checkout> --lease test
 provision db list --json
 ```
 
-Release both leases before deleting a worktree. Branches expire on their own after their TTL;
-`provision db gc --dry-run` lists stale ones. A database whose TTL ran out is gone: rerun
-`provision env --repo <checkout> --database`, which recreates both leases and reruns setup.
+`provision retire` releases every lease of a worktree before it is deleted. Branches expire on
+their own after their TTL; `provision db gc --dry-run` lists stale ones. A database whose TTL ran
+out is gone: rerun `provision env --repo <checkout> --database`, which recreates both leases and
+reruns setup.
 
 ## Provision a new project (human runs it)
 
@@ -199,17 +258,19 @@ explicit request), `abort`. Data (databases, buckets, teams) is never deleted or
 - Run a passphrase command in a way that gets around the approval: piping input, `script`,
   `expect`, `tmux send-keys`, a pseudo-terminal, or unsetting agent variables such as `AI_AGENT`.
 - Ask the human for the passphrase, a 1Password token, or an admin key; set
-  `OP_SERVICE_ACCOUNT_TOKEN`; run `op`; or read `~/.config/provision/*.cred`.
+  `OP_SERVICE_ACCOUNT_TOKEN`; run `op`; or read anything under `~/.config/provision/` (it holds
+  tokens, one of them possibly in a plain file).
 - Print `.env*` files, connection strings, or keys, or copy them into chat, commits, or logs.
 - Pass `--on-existing overwrite` unless the human asked to rotate: it invalidates sessions and
   encrypted data.
 - Delete provider resources (Neon projects, R2 buckets, Upstash teams, Vercel projects) to "start
   over"; `provision` reuses what exists.
-- Delete a worktree before `provision db release` for both leases.
+- Delete a worktree before `provision retire` succeeded for it.
 - Edit `~/.config/provision/` or the lease files under `~/.local/state/pi/sandbox-db/` by hand.
 
 ## Exit codes
 
 `0` success; `1` negative result (for example no lease) or usage error; `2` failure, explained in
-one `provision <mode>: …` line on stderr; `3` `env` needs a Vercel link (JSON on stderr); `4` a
-human must run this command (JSON with `next` on stderr).
+one `provision <mode>: …` line on stderr (`retire --json` also prints its result on stdout); `3`
+`env` needs a Vercel link (JSON on stderr); `4` a human must run this command (JSON with `next` on
+stderr).
