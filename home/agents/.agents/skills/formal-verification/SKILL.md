@@ -42,13 +42,27 @@ binary. Prefer the repository's pinned copy (`pnpm exec everystate`), else `npx 
 ```sh
 everystate -json Spec.tla                   # reads Spec.cfg; one JSON line on stdout
 everystate -json -config Other.cfg Spec.tla # another configuration of the same spec
-everystate -workers auto Spec.tla           # all cores, same results
+everystate -workers 8 Spec.tla              # several workers, same verdicts
 everystate -simulate num=10000 Spec.tla     # random behaviours when too large to enumerate
 ```
 
 Exit 0 means every reachable state was checked; 12 an invariant broke (the JSON has `name` and the
 shortest `trace`); 11 deadlock; 13 liveness; 150/151 the spec or config does not parse. Run checks
 in the foreground with a shell timeout; a configuration that needs minutes is too large to keep.
+
+**On a shared machine** (several agents or worktrees on one box), when the repository has a check
+command that wraps `everystate` (for example `pnpm models:check`), run heavy checks through it,
+never ad hoc `everystate -workers auto`: it may cap the workers, nice the checker and hold a
+per-user lock so one heavy run goes at a time. Otherwise cap workers yourself (half the cores at
+most) and run one heavy check at a time. Liveness (`PROPERTY`) is checked on one thread, so extra
+workers there only cost memory.
+
+- Sync only the models the check command reports drifted, one at a time.
+- Never follow a sync with a local or full run of the same model: a sync of a changed model already
+  ran every configuration, and a run of an unchanged model only reproduces its recorded counts.
+- Where the repository's sync runs nothing when only covered code changed (the checker never reads
+  the code), that sync records your review of the model against the code: report the sync and the
+  review, not a separate local run.
 
 ## Model mode
 
@@ -109,7 +123,8 @@ A model that still passes after its code changed is the dangerous case: it looks
 code that no longer exists. For each model whose covered code changed (the repository's check names
 them, for example a failing drift check on a pull request), whoever reviews the change runs this:
 
-1. Run the model as it is and record the result.
+1. Read the model's recorded results (its manifest); run it only if the model's own files changed
+   or none are recorded (an unchanged model reproduces them).
 2. Read every change to the covered code, and look for code that moved or new writers of the same
    state. Classify each change: no effect on what the model describes; the steps changed; the
    promise changed on purpose (cite the evidence: commit, doc, test); or the promise may be broken.
