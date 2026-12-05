@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Hand Bluetooth HID batteries to BlueZ, so Bluetooth UIs show their level.
+
+Apple's Magic Keyboard and Trackpad report their battery inside the HID
+connection. The kernel exposes it as /sys/class/power_supply/hid-<address>-battery*
+(and UPower reads it), but BlueZ never learns it, so nothing that reads BlueZ's
+org.bluez.Battery1 (Omarchy's Bluetooth panel) shows a percentage. This registers
+a battery provider (org.bluez.BatteryProviderManager1) on each adapter and keeps
+one battery per such device in step with the kernel's level. Devices that BlueZ
+already reports a battery for (LE Battery Service) are left alone.
+
+Runs as bt-battery.service. Needs python-dbus and python-gobject.
+"""
+
+import glob
+import os
+import re
+import sys
+
+import dbus
+import dbus.mainloop.glib
+import dbus.service
+from gi.repository import GLib
+
+BLUEZ = "org.bluez"
+OBJECT_MANAGER = "org.freedesktop.DBus.ObjectManager"
+PROVIDER = "org.bluez.BatteryProvider1"
+POLL_SECONDS = 30
+HID_BATTERY = re.compile(r"hid-((?:[0-9a-f]{2}:){5}[0-9a-f]{2})-battery", re.IGNORECASE)
+
+
+def log(message):
+    print(message, file=sys.stderr, flush=True)
+
+
+def kernel_levels():
+    """Battery percentage by device address, from the kernel's HID batteries."""
+    levels = {}
+    for path in glob.glob("/sys/class/power_supply/hid-*"):
+        match = HID_BATTERY.match(os.path.basename(path))
+        if not match:
+            continue
+        try:
+            with open(os.path.join(path, "capacity")) as capacity:
+                level = int(capacity.read().strip())
+        except (OSError, ValueError):
+            continue
+        levels[match.group(1).upper()] = max(0, min(100, level))
+    return levels
+
+
+class Battery(dbus.service.Object):
+    """One org.bluez.BatteryProvider1 object: a device's level."""
+
+    def __init__(self, bus, path, device, level):
+        super().__init__(bus, path)
+        self.path = path
+        self.props = {
+            "Device": dbus.ObjectPath(device),
+            "Percentage": dbus.Byte(level),
+            "Source": "HID",
+        }
+
+    def set_level(self, level):
+        if int(self.props["Percentage"]) == level:
+            return
+        self.props["Percentage"] = dbus.Byte(level)
+        self.PropertiesChanged(PROVIDER, {"Percentage": dbus.Byte(level)}, [])
+
+    @dbus.service.method(dbus.PROPERTIES_IFACE, in_signature="ss", out_signature="v")
+    def Get(self, interface, name):
+        return self.GetAll(interface)[name]
+
+    @dbus.service.method(dbus.PROPERTIES_IFACE, in_signature="s", out_signature="a{sv}")
+    def GetAll(self, interface):
+        if interface != PROVIDER:
+            raise dbus.exceptions.DBusException(
+                "Unknown interface " + interface,
+                name="org.freedesktop.DBus.Error.UnknownInterface",
+            )
+        return self.props
+
+    @dbus.service.signal(dbus.PROPERTIES_IFACE, signature="sa{sv}as")
+    def PropertiesChanged(self, interface, changed, invalidated):
+        pass
+
+
+class Provider(dbus.service.Object):
+    """The object manager registered with one adapter; its children are batteries."""
+
+    def __init__(self, bus, path):
+        super().__init__(bus, path)
+        self.bus = bus
+        self.path = path
+        self.batteries = {}  # device path -> Battery
+
+    @dbus.service.method(OBJECT_MANAGER, out_signature="a{oa{sa{sv}}}")
+    def GetManagedObjects(self):
+        return {battery.path: {PROVIDER: battery.props} for battery in self.batteries.values()}
+
+    @dbus.service.signal(OBJECT_MANAGER, signature="oa{sa{sv}}")
+    def InterfacesAdded(self, path, interfaces):
+        pass
+
+    @dbus.service.signal(OBJECT_MANAGER, signature="oas")
+    def InterfacesRemoved(self, path, interfaces):
+        pass
+
+    def update(self, levels):
+        """Make the batteries match `levels` (device path -> percentage)."""
+        for device in [device for device in self.batteries if device not in levels]:
+            battery = self.batteries.pop(device)
+            battery.remove_from_connection()
+            self.InterfacesRemoved(battery.path, [PROVIDER])
+        for device, level in levels.items():
+            if device in self.batteries:
+                self.batteries[device].set_level(level)
+                continue
+            path = self.path + "/" + device.rsplit("/", 1)[1]
+            battery = Battery(self.bus, path, device, level)
+            self.batteries[device] = battery
+            self.InterfacesAdded(path, {PROVIDER: battery.props})
+
+    def close(self):
+        self.update({})
+        self.remove_from_connection()
+
+
+class Feeder:
+    def __init__(self, bus):
+        self.bus = bus
+        self.providers = {}  # adapter path -> Provider
+        bus.watch_name_owner(BLUEZ, self.on_bluez)
+        GLib.timeout_add_seconds(POLL_SECONDS, self.tick)
+
+    def on_bluez(self, owner):
+        # Registrations die with bluetoothd; start over when it comes back.
+        for provider in self.providers.values():
+            provider.close()
+        self.providers = {}
+        if owner:
+            log("bluetoothd is up")
+            self.sync()
+
+    def tick(self):
+        self.sync()
+        return True
+
+    def sync(self):
+        try:
+            objects = dbus.Interface(self.bus.get_object(BLUEZ, "/"), OBJECT_MANAGER).GetManagedObjects()
+        except dbus.exceptions.DBusException as error:
+            log(f"reading BlueZ objects failed: {error}")
+            return
+        levels = kernel_levels()
+        adapters = {str(path) for path, interfaces in objects.items() if "org.bluez.Adapter1" in interfaces}
+        wanted = {adapter: {} for adapter in adapters}
+        for path, interfaces in objects.items():
+            device = interfaces.get("org.bluez.Device1")
+            if not device:
+                continue
+            path, adapter = str(path), str(device.get("Adapter", ""))
+            level = levels.get(str(device.get("Address", "")).upper())
+            if level is None or adapter not in wanted:
+                continue
+            provider = self.providers.get(adapter)
+            ours = provider is not None and path in provider.batteries
+            if "org.bluez.Battery1" in interfaces and not ours:
+                continue
+            wanted[adapter][path] = level
+
+        for adapter in [adapter for adapter in self.providers if adapter not in adapters]:
+            self.providers.pop(adapter).close()
+        for adapter, levels_by_device in wanted.items():
+            provider = self.providers.get(adapter)
+            if provider is None:
+                provider = Provider(self.bus, "/bt_battery/" + adapter.rsplit("/", 1)[1])
+                self.providers[adapter] = provider
+                provider.update(levels_by_device)
+                self.register(adapter, provider)
+            else:
+                provider.update(levels_by_device)
+
+    def register(self, adapter, provider):
+        manager = dbus.Interface(self.bus.get_object(BLUEZ, adapter), "org.bluez.BatteryProviderManager1")
+
+        def failed(error):
+            log(f"registering on {adapter} failed: {error}")
+            if self.providers.get(adapter) is provider:
+                self.providers.pop(adapter).close()
+
+        manager.RegisterBatteryProvider(
+            dbus.ObjectPath(provider.path),
+            reply_handler=lambda: log(f"registered on {adapter}"),
+            error_handler=failed,
+        )
+
+
+def main():
+    dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
+    Feeder(dbus.SystemBus())
+    GLib.MainLoop().run()
+
+
+if __name__ == "__main__":
+    main()

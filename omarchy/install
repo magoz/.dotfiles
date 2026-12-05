@@ -143,6 +143,9 @@ git config --global push.autoSetupRemote true
 systemctl --user daemon-reload
 # Wakes a KEF speaker on the network when audio starts on its USB-optical output (kef-wake).
 systemctl --user enable --now kef-wake.service
+# Apple keyboard/trackpad battery levels in Omarchy's Bluetooth panel (bt-battery).
+omarchy pkg add python-dbus python-gobject
+systemctl --user enable --now bt-battery.service
 if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
   hyprctl reload >/dev/null
 fi
