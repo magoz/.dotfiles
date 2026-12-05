@@ -44,6 +44,9 @@
           "id": "omarchy.network"
         },
         {
+          "id": "omarchy.mv7plus"
+        },
+        {
           "id": "omarchy.audio"
         },
         {
@@ -55,6 +58,10 @@
       ],
       "centerBegin": [],
       "centerEnd": [
+        {
+          "id": "weather",
+          "type": "qml"
+        },
         {
           "id": "omarchy.elsewhen",
           "cities": [
@@ -73,9 +80,6 @@
           ]
         },
         {
-          "id": "omarchy.weather"
-        },
-        {
           "id": "omarchy.system-update"
         }
       ],
@@ -85,5 +89,8 @@
   "plugins": [],
   "disabledPlugins": [
     "omarchy.clipboard"
-  ]
+  ],
+  "dock": {
+    "visibility": "hidden"
+  }
 }
