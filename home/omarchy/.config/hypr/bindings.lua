@@ -82,6 +82,10 @@ o.bind("CTRL + ALT + V", "Clipboard history (Vicinae)", "vicinae deeplink vicina
 o.bind("ALT + SPACE", "Leader menu", "wlr-which-key")
 o.bind("SUPER + SHIFT + K", "Leader menu", "wlr-which-key")
 
+-- Calendar is Google Calendar, not Omarchy's HEY default.
+hl.unbind("SUPER + SHIFT + C")
+o.bind("SUPER + SHIFT + C", "Calendar", { webapp = "https://calendar.google.com/" })
+
 -- Vicinae as the launcher, like Raycast on macOS (it learns from launches; Omarchy's menu doesn't).
 -- The Omarchy menu stays on the bar's menu button; every other SUPER+SPACE combo is an Omarchy default.
 hl.unbind("SUPER + SPACE")
