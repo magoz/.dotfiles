@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# mkinitcpio install hook, installed as /etc/initcpio/install/bt-keyboard.
+#
+# Brings Bluetooth up in the busybox initramfs so a paired Bluetooth keyboard
+# types the disk passphrase. Only trusted, bonded keyboards are copied in, with
+# their keys unencrypted on the boot partition. The keyboards are read when the
+# image is built: rebuild it (sudo limine-mkinitcpio) after pairing a new one.
+
+bt_keyboard_is_keyboard() {
+    local info="$1" class appearance
+
+    grep -qx 'Trusted=true' "$info" || return 1
+    grep -qxE '\[(LinkKey|LongTermKey|PeripheralLongTermKey|SlaveLongTermKey)\]' "$info" || return 1
+
+    # Classic: major class peripheral (0x05) with the keyboard bit (0x40).
+    class=$(awk -F= '$1 == "Class" { print $2; exit }' "$info")
+    if [[ $class =~ ^0x[[:xdigit:]]+$ ]] && (((class >> 8 & 0x1f) == 0x05 && (class & 0x40))); then
+        return 0
+    fi
+    # Low energy: the keyboard appearance.
+    appearance=$(awk -F= '$1 == "Appearance" { print tolower($2); exit }' "$info")
+    [[ $appearance == 0x03c1 ]]
+}
+
+build() {
+    local adapter info device keyboards=0
+
+    for adapter in /var/lib/bluetooth/*/; do
+        adapter=${adapter%/}
+        for info in "$adapter"/*/info; do
+            if [[ ! -f $info ]] || ! bt_keyboard_is_keyboard "$info"; then
+                continue
+            fi
+            device=${info%/info}
+            add_file "$info"
+            # Cached SDP records spare the reconnect a service lookup.
+            [[ ! -f $adapter/cache/${device##*/} ]] || add_file "$adapter/cache/${device##*/}"
+            [[ ! -f $adapter/settings ]] || add_file "$adapter/settings"
+            keyboards=$((keyboards + 1))
+        done
+    done
+
+    if ((keyboards == 0)); then
+        warning 'bt-keyboard: no trusted, paired Bluetooth keyboard; hook skipped'
+        return 0
+    fi
+
+    # btusb brings its vendor modules and their firmware; bluetoothd presents
+    # the keyboard through uhid, and the HID driver it binds is autodetected.
+    add_module btusb
+    add_module uhid
+    add_module 'hid-generic?'
+    add_module 'cmac?' # LE pairing (SMP)
+    add_checked_modules '/drivers/hid/'
+
+    add_binary /usr/lib/bluetooth/bluetoothd
+    add_binary dbus-daemon
+
+    add_file - /etc/bluetooth/main.conf 644 <<'EOF'
+[General]
+FastConnectable=true
+
+[Policy]
+AutoEnable=true
+EOF
+
+    add_file - /etc/bluetooth/input.conf 644 <<'EOF'
+[General]
+UserspaceHID=true
+EOF
+
+    # A bus for bluetoothd alone: everything runs as root, nothing else connects.
+    add_file - /etc/bt-keyboard/dbus.conf 644 <<'EOF'
+<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <type>system</type>
+  <listen>unix:path=/run/dbus/system_bus_socket</listen>
+  <auth>EXTERNAL</auth>
+  <policy context="default">
+    <allow user="*"/>
+    <allow own="*"/>
+    <allow send_destination="*"/>
+    <allow receive_sender="*"/>
+  </policy>
+</busconfig>
+EOF
+
+    [[ -e $BUILDROOT/etc/passwd ]] || add_file - /etc/passwd 644 <<<'root:x:0:0:root:/root:/bin/sh'
+    [[ -e $BUILDROOT/etc/group ]] || add_file - /etc/group 644 <<<'root:x:0:'
+
+    add_runscript
+}
+
+help() {
+    cat <<'EOF'
+Starts Bluetooth in the initramfs so a paired Bluetooth keyboard can type the
+passphrase for the encrypt hook. Place it before encrypt. Copies only trusted,
+bonded keyboards from /var/lib/bluetooth; rebuild after pairing a new one.
+Busybox initramfs only.
+EOF
+}
+
+# vim: set ft=sh ts=4 sw=4 et:

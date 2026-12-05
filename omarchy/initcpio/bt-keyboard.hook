@@ -1,0 +1,47 @@
+#!/usr/bin/ash
+# mkinitcpio runtime hook, installed as /etc/initcpio/hooks/bt-keyboard.
+#
+# Starts dbus-daemon and bluetoothd in the background so the passphrase prompt
+# never waits for Bluetooth, and stops them before switch_root so the system's
+# bluetoothd takes the keyboard over. Output lands in /run/bt-keyboard/log,
+# which outlives the initramfs.
+
+run_hook() {
+    mkdir -p /run/bt-keyboard /run/dbus
+    modprobe -qa uhid btusb
+
+    dbus-daemon --config-file=/etc/bt-keyboard/dbus.conf --nofork --nopidfile \
+        >>/run/bt-keyboard/log 2>&1 &
+    bt_keyboard_dbus=$!
+
+    (
+        i=0
+        while [ ! -S /run/dbus/system_bus_socket ]; do
+            [ "$i" -lt 50 ] || { echo 'bt-keyboard: no D-Bus socket after 5s'; exit 1; }
+            i=$((i + 1))
+            sleep 0.1
+        done
+        export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
+        exec /usr/lib/bluetooth/bluetoothd --nodetach
+    ) >>/run/bt-keyboard/log 2>&1 &
+    bt_keyboard_bluetoothd=$!
+}
+
+# Stops a child of init: TERM (bluetoothd powers the adapter off), KILL after 3s.
+bt_keyboard_stop() {
+    [ -n "$1" ] || return 0
+    kill "$1" 2>/dev/null || return 0
+    (
+        sleep 3
+        kill -9 "$1" 2>/dev/null
+    ) &
+    wait "$1" 2>/dev/null
+    kill "$!" 2>/dev/null
+}
+
+run_cleanuphook() {
+    bt_keyboard_stop "$bt_keyboard_bluetoothd"
+    bt_keyboard_stop "$bt_keyboard_dbus"
+}
+
+# vim: set ft=sh ts=4 sw=4 et:

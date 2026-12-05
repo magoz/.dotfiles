@@ -81,6 +81,23 @@ if grep -qs '0000043E:00009A70' /sys/class/hidraw/*/device/uevent; then
   fi
 fi
 
+# Bluetooth keyboard at the disk unlock prompt (omarchy/initcpio): a mkinitcpio
+# hook that starts Bluetooth before the encrypt hook, with only the paired
+# keyboards. Rebuilds the initramfs when the files change; after pairing a new
+# keyboard, rebuild it by hand (sudo limine-mkinitcpio).
+bt_keyboard_changed=0
+for bt_keyboard_file in \
+  bt-keyboard.install:/etc/initcpio/install/bt-keyboard \
+  bt-keyboard.hook:/etc/initcpio/hooks/bt-keyboard \
+  bt-keyboard.conf:/etc/mkinitcpio.conf.d/zz-bt-keyboard.conf; do
+  source=$SCRIPT_DIR/initcpio/${bt_keyboard_file%%:*}
+  target=${bt_keyboard_file#*:}
+  cmp -s "$source" "$target" && continue
+  sudo install -Dm644 "$source" "$target"
+  bt_keyboard_changed=1
+done
+((bt_keyboard_changed == 0)) || sudo limine-mkinitcpio
+
 # Hex: local voice dictation (Linux beta), from its signed installer; the speech
 # model runs on the device. Its shortcut comes through Hyprland's shortcuts portal
 # (Alt+Space, bound in hypr/bindings.lua), so it needs no input group.
