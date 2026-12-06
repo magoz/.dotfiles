@@ -107,6 +107,14 @@ Owner decisions (ask, record with date):
   app's own auth layer.
 - PWA scope (offline shell or none), parity bar (pixel parity or "same behaviour"), dependency bumps.
 
+Bump traps (prata M1, PR #8): Drizzle rc.6's Node transport is a side-effect import that Next's
+Turbopack drops (`sideEffects: false`): every connection fails "no transport" in `next build` while
+Vitest passes, so pass the transport layer to each pool explicitly; the driver treats
+`sslmode=require` as unverified TLS (rewrite to `verify-full`); Better Auth 1.7.x validates the
+cookie-cache payload against its user schema, so a nullable `User.name` (invited users) silently
+disables the cache (`name text NOT NULL DEFAULT ''`, as o-o); SQLSTATE walkers must follow Effect
+`Cause`s, not only `.cause`; Neon computes that scale to zero need a connect timeout ≥ 10 s.
+
 Prerequisites to list in the plan: `effect` ≥ 4.2.0 (`effect/ui` ships in it), Drizzle with its own
 Postgres driver (o-o ADR 0043; 1.0.0-rc.6+), Alchemy 2.0.0-beta.88+ (state store v9), Node 24.
 

@@ -200,6 +200,8 @@ Then the Environment holds this token, not `provision factory`'s shared one (`mo
   ([Connect to PostgreSQL](https://developers.cloudflare.com/hyperdrive/configuration/connect-to-postgres/));
   o-o uses Drizzle's own driver over `cloudflare:sockets` (o-o ADR 0043), one pool per request,
   `verify-full` TLS.
+- Drizzle's Cloudflare `createPool` throws on `channel_binding=require`, which every Neon URL
+  carries: connect through Hyperdrive's connection string or strip it (prata M1 review).
 
 ## Day to day
 
