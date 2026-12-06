@@ -102,6 +102,9 @@ pnpm exec alchemy deploy platform/cloudflare/infra/stack.ts --stage infra
 pnpm cf:infra:check     # again: still matching
 ```
 
+Adoption alone ran under the owner's OAuth login; once the stack also mints a token (below), every
+infra deploy needs the API-token profile (`--profile <name>`).
+
 (`$OO/cli/cloudflare-infra-check/`.) e2e binds Alchemy's local bucket instead, never a shared one.
 
 R2 S3 key pair (presigned links need `R2_ACCESS_KEY_ID`/`R2_SECRET_ACCESS_KEY`): Alchemy's
@@ -110,9 +113,26 @@ would need "Account API Tokens Write". Options:
 
 - A: a bucket-scoped token made by hand (dashboard → R2 → Manage API tokens → Object Read & Write
   on that bucket only), both fields into the prod item; rotated by hand. (o-o ADR 0072 exception.)
-- B (o-o's choice, 2026-12-06): the infra stack, deployed with the owner's login, mints the
-  bucket-scoped token; the owner (`op signin`) writes it into the item with a CLI (`pnpm cf:r2-keys`
-  in o-o, in flight then). Check o-o ADR 0072 for the state before copying.
+- B (o-o's choice, proven 2026-12-06): the infra stack mints the bucket-scoped token
+  (`$OO/platform/cloudflare/infra/files-s3-token.ts`: R2 derives the pair from any API token, the
+  access key id = the token id, the secret = SHA-256 hex of its value), deployed by the owner with
+  an **API-token** Alchemy profile: a Cloudflare OAuth login (Alchemy's `default` profile) is
+  refused minting with Unauthorized, whatever its scope list says. Then the owner, `op` signed in
+  as themselves (no `OP_SERVICE_ACCOUNT_TOKEN`), copies the pair into the item with a CLI
+  (`$OO/cli/cloudflare-r2-keys/`, o-o #744/#745):
+
+  ```sh
+  pnpm exec alchemy plan   platform/cloudflare/infra/stack.ts --stage infra --profile cloudflare-infra
+  pnpm cf:infra:check
+  pnpm exec alchemy deploy platform/cloudflare/infra/stack.ts --stage infra --profile cloudflare-infra
+  eval "$(op signin)"
+  pnpm cf:r2-keys --dry-run && pnpm cf:r2-keys   # ends with the presigned GET/PUT/DELETE check OK
+  ```
+
+  The plan must show only the token's create, the buckets `noop`. `op item edit` run from Node
+  ignores a template on stdin (Node's pipe is a socketpair) and exits 0 having edited nothing: pass
+  `--template <file>` (0600, under `XDG_RUNTIME_DIR`, removed after) and check the item's version
+  moved. o-o ADR 0072 has the rotation (a new logical id, both live, then the old dropped).
 
 ## Production domain
 
@@ -141,8 +161,10 @@ Custom token, one account, one zone, with an expiry:
 | Zone    | Workers Routes: Edit        | the custom domain                                    |
 
 Proven on 2026-12-06 with o-o's token alone: Zone Read + Workers Routes Edit attach a custom domain;
-DNS Edit and SSL Edit are not needed. A permission list read from code is a guess (review category
-`untried-permission`): prove it with the token alone before move day, on a throwaway hostname
+DNS Edit and SSL Edit are not needed; the full list then deployed production. The token cannot
+edit DNS, so move day's apex-record deletion takes another credential (`move-day.md` step 8). A
+permission list read from code is a guess (review category `untried-permission`): prove it with
+the token alone before move day, on a throwaway hostname
 (`$OO/platform/cloudflare/ci-domain-check/stack.ts`: one Worker, `workersDev: false`, the domain,
 local state only, refuses any stage but `ci-check`):
 
@@ -161,7 +183,12 @@ unset CI_TOKEN; unset -f alone
 
 After the destroy: no `<app>-ci-check` DNS record, no check Worker. Lost local state before the
 destroy: delete the Worker in the dashboard (detaches the domain). Add a permission group only for
-a 403 that names it, and record it.
+a 403 that names it, and record it. `env -i` must keep `XDG_RUNTIME_DIR` and
+`DBUS_SESSION_BUS_ADDRESS`: something in the toolchain talks to the user's systemd bus, so the run
+needs them (proven on o-o; `TERM=dumb` keeps the output plain). o-o's check: the hostname answered
+within ~10 s, the destroy left 0 DNS records and no Worker.
+
+Then the Environment holds this token, not `provision factory`'s shared one (`move-day.md` step 7).
 
 ## Hyperdrive and Neon
 

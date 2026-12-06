@@ -12,9 +12,11 @@ o-o is the reference implementation: it ran the whole move (Next → TanStack �
 than copying them: read the file it names, then adapt, never paste (o-o is single-owner, has six
 Workers and a session runtime most apps don't need).
 
-`$OO` = `/home/magoz/dev/repos/o-o-feat-native-session-runtime-effect-ui` (the track; once it has
-merged to `main`, `/home/magoz/dev/repos/o-o` on `main` holds the same paths). "o-o ADR NNNN" is
-`$OO/docs/adr/NNNN-*.md`.
+`$OO` = `/home/magoz/dev/repos/o-o` on `main` (`git -C "$OO" pull --ff-only` first). o-o's track
+merged into `main` on move day, 2026-12-06 (#746), and is frozen; its worktree
+`/home/magoz/dev/repos/o-o-feat-native-session-runtime-effect-ui` holds the same paths as of then.
+"o-o ADR NNNN" is `$OO/docs/adr/NNNN-*.md`; o-o's move day, as run and corrected: o-o ADR 0073,
+"Move day".
 
 | Topic                                   | Reference                                  |
 | --------------------------------------- | ------------------------------------------ |
@@ -261,7 +263,9 @@ Owner: join the box (shared `ci` user across repos, one full run at a time acros
 minutes budget, required checks.
 
 Traps: GitHub counts skipped (draft) checks as passing, so `review` is set only after a ready run
-is green; box results never gate production (`untrusted-gate`); workflow pushes need SSH.
+is green; box results never gate production (`untrusted-gate`); workflow pushes need SSH;
+`deploy-production`'s `if` reads its needs' results explicitly, never an implicit `success()`
+(`references/ci.md`); a re-run keeps its run's `vars`.
 
 ### 6. Move day
 
@@ -273,6 +277,13 @@ reconnects, timers, old secrets removed, final checks; rollback paths.
 
 Exit: production serves from Cloudflare on its domain, smoke green, owner signed in and checked
 the core flows; Vercel paused, not deleted.
+
+Proven on o-o (2026-12-06): Vercel pause, Git deployments off and domain removal through Vercel's
+API, and the apex record's deletion through Cloudflare's with the owner's Alchemy OAuth token (exact
+calls in `references/move-day.md`); a new push, not a re-run, turns the deploy on; DNS negative
+caching after the record's deletion (up to 30 min: judge on public resolvers); the factory's shared
+CI token replaced by the proven one; data steps verify → hydrate → reconnects → arm → verify
+`--complete`; GitHub's MCP takes a bearer PAT (no DCR).
 
 ### 7. Cleanup (after two quiet weeks)
 

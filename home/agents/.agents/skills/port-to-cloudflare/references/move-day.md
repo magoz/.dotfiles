@@ -1,8 +1,9 @@
 # Move day: Vercel → Cloudflare
 
-Generic checklist from o-o's (`$OO/plans/native-session-runtime.md`, "Move day";
-`$OO/plans/ci-deploy-setup.md`). Write the app's own copy into its plan with real names, owners
-and counts, and walk it with the owner. **O** = the owner does it (credentials, dashboards,
+Generic checklist from o-o's, run on 2026-12-06 (what ran and what its checklist had wrong: o-o ADR
+0073, "Move day"; the deploy's runbook `$OO/plans/ci-deploy-setup.md`). Everything below marked
+"proven" ran on o-o's move day. Write the app's own copy into its plan with real names, owners and
+counts, and walk it with the owner. **O** = the owner does it (credentials, dashboards,
 `provision factory`, `op`); **A** = the agent may run it. Placeholders: `<app>`, `<owner>/<repo>`,
 `<domain>`, `<zone>`, `<neon-project-id>`, `<prod-branch>`.
 
@@ -16,12 +17,14 @@ and counts, and walk it with the owner. **O** = the owner does it (credentials, 
    skill). The owner confirms every field `productionFields` names exists and is non-blank; the
    agent never reads them.
 3. **O** Shared resources adopted (R2 or others): `pnpm cf:infra:check` → infra deploy →
-   `pnpm cf:infra:check` (`alchemy.md`). Bucket key pair in the prod item. Production's files are
-   in the bucket the Worker reads; CORS names `https://<domain>`.
+   `pnpm cf:infra:check` (`alchemy.md`). Bucket key pair in the prod item (option B, proven:
+   infra deploy with `--profile cloudflare-infra`, then the owner's `pnpm cf:r2-keys`).
+   Production's files are in the bucket the Worker reads; CORS names `https://<domain>`.
 4. **O** CI token created (`alchemy.md` table, with an expiry) and the account's state store
    bootstrapped (`pnpm exec alchemy state bootstrap`).
 5. **O** CI token proven alone on a throwaway hostname (`alchemy.md`, the `env -i` procedure):
-   domain attached, answered, destroyed clean.
+   domain attached, answered, destroyed clean. Keep the proven token at hand (a 0600 file outside
+   the repo) for step 7, and give it an expiry.
 6. **O** OAuth client IDs and secrets at hand; list every redirect URI that names the domain.
 7. **A** Credentials the new key cannot decrypt read as "reconnect", never an error, on every
    surface (lists, Test buttons, runs), each with a test over a row encrypted under another key
@@ -51,9 +54,25 @@ and counts, and walk it with the owner. **O** = the owner does it (credentials, 
 
 ## On move day, in order
 
-1. **O** Stop Vercel production: pause the project (or a maintenance page) so nothing serves or
-   writes the database; Project → Settings → Git: turn deployments off; confirm no Vercel cron or
-   schedule still fires. Disconnecting the branch alone only stops new deploys.
+1. **O** (or **A** with the owner's go) Stop Vercel production: pause the project (or a maintenance
+   page) so nothing serves or writes the database; turn Git deployments off; confirm no Vercel cron
+   or schedule still fires. Disconnecting the branch alone only stops new deploys. Proven through
+   Vercel's API with the Vercel CLI's own token (`vercel login` on the machine; never printed):
+
+   ```bash
+   A=~/.local/share/com.vercel.cli/auth.json; [ -f "$A" ] || A=~/.config/com.vercel.cli/auth.json
+   T=$(jq -r .token "$A"); P=<prj_… project id>; Q=teamId=<team_… id>
+   curl -s -X PATCH -H "Authorization: Bearer $T" -H 'Content-Type: application/json' \
+     -d '{"gitProviderOptions":{"createDeployments":"disabled"}}' \
+     "https://api.vercel.com/v9/projects/$P?$Q" | jq -c '{gitProviderOptions, error}'
+   curl -s -X POST -H "Authorization: Bearer $T" "https://api.vercel.com/v1/projects/$P/pause?$Q" \
+     -o /dev/null -w '%{http_code}\n'                                    # 200
+   curl -s -H "Authorization: Bearer $T" "https://api.vercel.com/v9/projects/$P?$Q" |
+     jq -c '{paused, gitProviderOptions, crons: .crons.definitions}'      # true, disabled, []
+   unset T
+   ```
+
+   The ids: `.vercel/project.json` of a linked checkout (`projectId`, `orgId`).
 2. **A** Retake production's read-only stats (whatever the data steps depend on: rows in flight,
    pending jobs, counts the rehearsal recorded).
 3. **A/O** Merge the track into `main` (the PR's checks green, reviewed). The push runs `static`,
@@ -80,33 +99,86 @@ and counts, and walk it with the owner. **O** = the owner does it (credentials, 
      -F 'deployment_branch_policy[protected_branches]=false' \
      -F 'deployment_branch_policy[custom_branch_policies]=true'
    gh api -X POST repos/<owner>/<repo>/environments/production/deployment-branch-policies -f name=main
-   provision factory --checkout <checkout> --only github      # secrets + ruleset (O, passphrase)
+   provision factory --checkout <checkout> --only github --on-existing reuse   # O, passphrase
    gh variable set DEPLOY_PRODUCTION --body true --repo <owner>/<repo>
    ```
 
-8. **O** Domain off Vercel, then deploy: remove `<domain>` from the Vercel project (Settings →
-   Domains), delete the apex record pointing at Vercel in the Cloudflare zone (leave every other
-   record: mail, `_dmarc`, other hosts). Downtime starts here. Then rerun the latest `main` push's
-   `verify` run (or push again):
+   The factory's `github` step writes the factory's *shared* Cloudflare deploy token into the
+   Environment, not the app's proven CI token (step 5 of "Before"). Set the proven one after it
+   (o-o did; the token from a 0600 file or `read -rs`, never echoed):
 
    ```bash
-   id=$(gh run list --workflow verify.yml --branch main --event push -L 1 \
-     --json databaseId -q '.[0].databaseId')
-   gh run rerun "$id" && gh run watch "$id"
+   read -rs CI_TOKEN && printf %s "$CI_TOKEN" |
+     gh secret set CLOUDFLARE_API_TOKEN --env production --repo <owner>/<repo>; unset CI_TOKEN
    ```
 
-   `deploy-production` runs `cf:deploy` (migrations, then every Worker; the Web Worker gets the
-   custom domain) and `pnpm cf:smoke` (retries ~4-6 min per check while the certificate comes up).
-   If only the smoke failed on a slow certificate: `pnpm cf:smoke --url https://<domain>` a few
-   minutes later.
+   A later `provision factory --only github --on-existing overwrite` puts the shared token back:
+   set the proven one again after any such run.
+
+8. **O** (or **A** with the owner's go) Domain off Vercel, then deploy: remove `<domain>` from the
+   Vercel project, delete the apex record pointing at Vercel in the Cloudflare zone (leave every
+   other record: mail, `_dmarc`, other hosts). Downtime starts here, so do it right before the
+   deploy. Proven through the APIs: Vercel with the CLI's token (`T`, `P`, `Q` set as in step 1),
+   the zone with the owner's Alchemy OAuth login (`~/.alchemy/profiles/default/cloudflare.json`,
+   scopes include `dns.write`; its `access` token is short-lived, `expires` says until when). The CI
+   token (Zone Read + Workers Routes Edit) cannot edit DNS:
+
+   ```bash
+   curl -s -X DELETE -H "Authorization: Bearer $T" \
+     "https://api.vercel.com/v9/projects/$P/domains/<domain>?$Q" -w ' http=%{http_code}\n'
+   curl -s -H "Authorization: Bearer $T" "https://api.vercel.com/v9/projects/$P/domains?$Q" |
+     jq -c '[.domains[].name]'                                   # <domain> gone
+   unset T
+
+   T=$(jq -r '.values.access' ~/.alchemy/profiles/default/cloudflare.json); Z=<zone id>
+   curl -s -H "Authorization: Bearer $T" \
+     "https://api.cloudflare.com/client/v4/zones/$Z/dns_records?per_page=100" |
+     jq -c '[.result[] | {id, type, name, content}]'             # find the apex CNAME's id
+   curl -s -X DELETE -H "Authorization: Bearer $T" \
+     "https://api.cloudflare.com/client/v4/zones/$Z/dns_records/<record id>" |
+     jq -c '{success, id: .result.id}'
+   unset T
+   ```
+
+   Then deploy with a **new push to `main`** (any PR's squash merge: the ruleset allows nothing
+   else). Never re-run a run from before `DEPLOY_PRODUCTION` was set: a
+   re-run keeps its original run's variables, so the deploy job is skipped again (o-o's first
+   attempt). `deploy-production` runs `cf:deploy` (migrations, then every Worker; the Web Worker
+   gets the custom domain) and `pnpm cf:smoke` (retries ~4-6 min per check while the certificate
+   comes up). If only the smoke failed on a slow certificate: `pnpm cf:smoke --url https://<domain>`
+   a few minutes later. Check that `deploy-production` actually ran, not skipped (its `if` must read
+   explicit results: `ci.md`).
+
+   DNS negative caching: a resolver that asked for `<domain>` between the record's deletion and the
+   custom domain's record caches the absence for the zone's SOA negative TTL, up to 30 minutes on
+   Cloudflare (o-o: the owner's Mac got NXDOMAIN while public resolvers answered). Judge the domain
+   on public resolvers, then flush the local cache or wait:
+
+   ```bash
+   for r in cloudflare-dns.com/dns-query dns.google/resolve; do
+     curl -s -H 'accept: application/dns-json' "https://$r?name=<domain>&type=A" |
+       jq -c '[.Status, [.Answer[]?.data]]'                     # 0 and Cloudflare's addresses
+   done
+   ```
 9. **A** Domain checks: `https://<domain>` serves the Worker; `APP_ORIGIN` is `https://<domain>`
    (`pnpm exec alchemy state read <app>/production/output`); sign-in works there; uploads work
    (bucket CORS); OAuth redirect URIs still match; other hosts (a separate apps origin) unchanged.
-10. **A** App data steps, only after the whole deploy finished (every Worker on new code).
+10. **A** App data steps, only after the whole deploy finished (every Worker on new code), before
+    anyone opens the app's records. o-o's order (proven): `cutover verify` (0 classic rows, CHECKs
+    valid) → `cutover hydrate` (184 of 184; an object that holds its session never hydrates again,
+    so nobody opens a session first) → reconnects (11) → `cutover arm` →
+    `cutover verify --complete`.
 11. **O** Reconnects and re-sign-ins: every stored credential under a new key, every user after a
-    new `BETTER_AUTH_SECRET`, push devices after a new VAPID pair.
+    new `BETTER_AUTH_SECRET`, push devices after a new VAPID pair. Remote MCP servers that need
+    OAuth with dynamic client registration fail where the server has none: GitHub's MCP
+    (`https://api.githubcopilot.com/mcp/`) refuses DCR, so o-o re-added it as a bearer server with a
+    fine-grained GitHub PAT (o-o's Add dialog hid the refusal: a bug, being fixed). Non-expiring
+    GitHub OAuth needs a pre-registered OAuth app (a follow-up in o-o).
 12. **A** Timers armed (the reconcile or an arm CLI; counts match the rows). Run before the first
-    scheduled run, after the reconnects, so no run meets a missing credential.
+    scheduled run, after the reconnects, so no run meets a missing credential. A dry run may only
+    list targets: o-o's `cutover arm --dry-run` lists every active target without reading its timer
+    (armed ones too, which looked like a reconcile failure on move day); `cutover verify` reads the
+    timers and counts the armed ones.
 13. **O** GitHub's old values: delete the `production` Environment's per-value secrets and
     variables and the `preview` Environment:
 
@@ -134,9 +206,13 @@ Leave Vercel paused, not deleted, for the rollback window (two weeks in o-o's pl
 Back to Vercel (the expensive path; decide it early, not after users wrote data):
 
 1. Domain: a production deploy with `domain: null`, or detach in Cloudflare (Worker → Domains);
-   the apex record to Vercel again; `<domain>` re-added to the Vercel project.
-2. Vercel: unpause; Instant Rollback/promote the last Vercel production deployment (no build: the
-   `main` that holds `vercel.json`'s `deploymentEnabled: false` would build nothing).
+   the apex record to Vercel again; `<domain>` re-added to the Vercel project (`POST
+   /v10/projects/$P/domains` with `{"name":"<domain>"}`; untried on o-o). DNS negative caching
+   applies again.
+2. Vercel: unpause (`POST /v1/projects/$P/unpause`; untried on o-o) and turn Git deployments back
+   on (`gitProviderOptions.createDeployments` `enabled`); Instant Rollback/promote the last Vercel
+   production deployment (no build: the `main` that holds `vercel.json`'s
+   `deploymentEnabled: false` would build nothing).
 3. Data: if the move changed the schema or converted data the old code cannot run on, restore from
    the restore point (writes since are lost); expand-only migrations need nothing.
 4. Secrets: Vercel's Resend key was deleted at step 6: put a new one into Vercel's production
@@ -147,7 +223,15 @@ Back to Vercel (the expensive path; decide it early, not after users wrote data)
 ## Traps (o-o)
 
 - Cloudflare refuses the custom domain while the apex holds another record: the CNAME goes first,
-  so plan the outage window; a maintenance page on Vercel goes with it.
+  so plan the outage window; a maintenance page on Vercel goes with it. Deleting it early widens
+  the DNS negative-cache window (up to 30 min).
+- A re-run keeps its original run's `vars`: setting `DEPLOY_PRODUCTION` and re-running deploys
+  nothing. A new push does.
+- `deploy-production`'s `if` without a status function is an implicit `success()` over the whole
+  needs chain: with quarantine jobs a push skips, the deploy was skipped while `static`, `test`,
+  `e2e` were green (o-o #748; `ci.md`).
+- The factory's `github` step puts its shared Cloudflare token in the Environment, not the proven
+  one; `--on-existing overwrite` does it again.
 - A wrong but valid encryption key marks every stored credential unreadable on first load, and
   some stay marked after the key is fixed: check the key in the item before the first page load.
 - Timers start empty on a fresh production: anything due between the deploy and the first arm is
@@ -156,4 +240,6 @@ Back to Vercel (the expensive path; decide it early, not after users wrote data)
   block Vercel's deployment reports.
 - A shell exporting an item's key (even empty) overrides the field: `cf:deploy` refuses it.
 - The CI token's permissions were a guess until proven alone (o-o needed only Zone Read + Workers
-  Routes Edit for the domain).
+  Routes Edit for the domain; the whole account list then deployed production).
+- Minting an account API token (the R2 key pair, option B) fails Unauthorized under a Cloudflare
+  OAuth login: use an API-token Alchemy profile (`--profile cloudflare-infra`; `alchemy.md`).

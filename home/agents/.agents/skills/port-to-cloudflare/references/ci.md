@@ -25,10 +25,21 @@ its own PRs in December 2026: a second precedent (`/home/magoz/dev/repos/.review
   `static` saves the installed tree on `main` pushes.
 - Concurrency: per PR ref (cancel superseded), per `main` SHA and per manual run (run to the end);
   in the box layout all runs share `verify-box`, `queue: max`, never cancelled.
-- `deploy-production`: `needs: [static, test, e2e]`,
-  `if: vars.DEPLOY_PRODUCTION == 'true' && github.event_name == 'push' && github.ref ==
-  'refs/heads/main'`, `runs-on: ubuntu-latest` always, `environment: production` (URL = the `web`
-  output), concurrency `cloudflare-production` with `queue: max` (keep every waiting deploy; runs
+- `deploy-production`: `needs: [static, test, e2e]` with an `if` that reads each need's result
+  explicitly (o-o #748, `$OO/.github/workflows/verify.yml`):
+
+  ```yaml
+  if: >-
+    ${{ !cancelled() && needs.static.result == 'success' && needs.test.result == 'success' &&
+    needs.e2e.result == 'success' && vars.DEPLOY_PRODUCTION == 'true' &&
+    github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+  ```
+
+  Never an `if` without a status function: that is an implicit `success()`, which requires every
+  job up the needs chain, so jobs a push skips (o-o's `quarantine-plan`, `quarantined-tests` under
+  `e2e`) skip the deploy while the three checks are green (move day, run 47634685996). After the
+  first deploy, check the job ran rather than skipped. `runs-on: ubuntu-latest` always,
+  `environment: production` (URL = the `web` output), concurrency `cloudflare-production` with `queue: max` (keep every waiting deploy; runs
   enter in check-finish order, and `cf:deploy` refuses a `main` that moved on). Credentials per
   step, never per job; checkout action pinned by SHA. Steps: `pnpm cf:deploy --stage production`
   (`OP_SERVICE_ACCOUNT_TOKEN`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`), read the `web`
@@ -107,6 +118,8 @@ push applies no list.
    over SSH; prove the box path with one manual `runner=box` run.
 5. `package.json` `provision.factory.github.requiredChecks` names the aggregates.
 
-Traps: a PR into a non-`main` base runs no `verify` (o-o's track relied on the gate); e2e on
+Traps: a re-run keeps its original run's `vars` (and commit): re-running a run from before
+`DEPLOY_PRODUCTION` was set deploys nothing, so turning the deploy on takes a new push to `main`; a
+PR into a non-`main` base runs no `verify` (o-o's track relied on the gate); e2e on
 GitHub needs Docker only if the stack starts containers; `queue: max` is valid GitHub syntax that
 actionlint flags; the deploy's checkout must be the branch `main`, not a detached head.
