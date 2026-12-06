@@ -329,10 +329,10 @@ the core flows; Vercel paused, not deleted.
 Proven on o-o (2026-12-06): Vercel pause, Git deployments off and domain removal through Vercel's
 API, and the apex record's deletion through Cloudflare's with the owner's Alchemy OAuth token (exact
 calls in `references/move-day.md`); a new push, not a re-run, turns the deploy on; DNS negative
-caching after the record's deletion (up to 30 min: judge on public resolvers); production then
-moved to the factory's shared `ci-deploy` token, which every port uses (no per-project token;
-`references/alchemy.md`, with the ruleset caveat of the `github` step's `--on-existing overwrite`);
-data steps verify → hydrate → reconnects → arm → verify
+caching after the record's deletion (up to 30 min: judge on public resolvers); production then moved
+to the factory's shared `ci-deploy` token, which every port uses (no per-project token;
+`references/alchemy.md`: the `github` step's `--on-existing overwrite` never on a repository whose
+ruleset differs from the factory's); data steps verify → hydrate → reconnects → arm → verify
 `--complete`; GitHub's MCP takes a bearer PAT (no DCR).
 
 ### 7. Cleanup (after two quiet weeks)

@@ -147,7 +147,7 @@ leaves the attachment.
 
 One Cloudflare deploy token for every project, not one per project (owner, 2026-12-06): the
 factory's `ci-deploy`, in the factory item (vault `provision-<factory>`, item `provision`, section
-`deploy`, field `cloudflare_api_token`; names only, never read it). `provision factory --only
+`deploy`, field `cloudflare_api_token`; never print it). `provision factory --only
 github` writes it into the project's `production` Environment as `CLOUDFLARE_API_TOKEN`. A port
 makes no token of its own: its deploy must fit the shared token's permissions, and a port that
 needs another group changes the shared token for every project (the owner's call). Its scope: the
@@ -176,7 +176,7 @@ the shared token alone on the app's own zone before move day, on a throwaway hos
 local state only, refuses any stage but `ci-check`):
 
 ```sh
-read -rs CI_TOKEN                        # paste the shared token (or pipe `op read …` into it)
+CI_TOKEN=$(op read "op://provision-<factory>/provision/deploy/cloudflare_api_token") # not printed
 alone() {                                # only the token: no profile login, no other CLOUDFLARE_*
   env -i HOME="$HOME" PATH="$PATH" XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
     DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" \
@@ -195,10 +195,10 @@ a 403 that names it, and record it. `env -i` must keep `XDG_RUNTIME_DIR` and
 needs them (proven on o-o; `TERM=dumb` keeps the output plain). o-o's check: the hostname answered
 within ~10 s, the destroy left 0 DNS records and no Worker.
 
-The Environment holds the shared token from the factory's `github` step (`move-day.md` step 7). To
-replace only the secret later, never rerun that step with `--on-existing overwrite`: it also
-rewrites `main`'s ruleset to require up-to-date branches and may drop the required `review` status.
-Set the secret alone:
+The Environment holds the shared token from the factory's `github` step (`move-day.md` step 7). That
+step's `--on-existing overwrite`: never on a repository whose ruleset differs from the factory's
+(o-o: not strict, plus `review`). It rewrites `main`'s ruleset to require up-to-date branches and
+may drop the required `review` status. Set the secret alone instead:
 
 ```sh
 op read "op://provision-<factory>/provision/deploy/cloudflare_api_token" |

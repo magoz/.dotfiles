@@ -105,10 +105,10 @@ counts, and walk it with the owner. **O** = the owner does it (credentials, dash
    ```
 
    The factory's `github` step writes the shared `ci-deploy` token into the Environment as
-   `CLOUDFLARE_API_TOKEN`: the token every project deploys with. Never rerun the step with
-   `--on-existing overwrite` on a repository whose ruleset is tuned: it rewrites `main`'s ruleset
-   to require up-to-date branches and may drop the required `review` status. To set the token alone
-   (o-o, 2026-12-06):
+   `CLOUDFLARE_API_TOKEN`: the token every project deploys with. Its `--on-existing overwrite`:
+   never on a repository whose ruleset differs from the factory's (o-o: not strict, plus `review`).
+   It rewrites `main`'s ruleset to require up-to-date branches and may drop the required `review`
+   status. To set the token alone (o-o, 2026-12-06):
 
    ```bash
    op read "op://provision-<factory>/provision/deploy/cloudflare_api_token" |
@@ -231,7 +231,8 @@ Back to Vercel (the expensive path; decide it early, not after users wrote data)
   needs chain: with quarantine jobs a push skips, the deploy was skipped while `static`, `test`,
   `e2e` were green (o-o #748; `ci.md`).
 - The factory's `github` step with `--on-existing overwrite` rewrites `main`'s ruleset (strict
-  up-to-date branches, the `review` status possibly dropped): replace a secret alone with
+  up-to-date branches, the `review` status possibly dropped): never on a repository whose ruleset
+  differs from the factory's (o-o: not strict, plus `review`); replace a secret alone with
   `gh secret set`.
 - A wrong but valid encryption key marks every stored credential unreadable on first load, and
   some stay marked after the key is fixed: check the key in the item before the first page load.
