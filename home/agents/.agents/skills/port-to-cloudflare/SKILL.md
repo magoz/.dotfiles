@@ -190,7 +190,8 @@ checks per request, mail connects by name); Node-only modules need build-time sw
   (the stack binds the Worker URL or custom domain), OAuth callbacks trust the configured origin,
   never forwarded headers. React Email templates → static HTML from a snapshot test
   (`$OO/src/lib/services/resend/emails/otp-html.ts`).
-- Post-response work: `after()` → `waitUntil` (≤ 30 s after the response;
+- Post-response work: `after()` → `waitUntil` (≤ 30 s after the response, for all the work one
+  response schedules: chained steps add up, prata's finish was 15 s + 20 s;
   `$OO/src/lib/services/runtime/wait-until.ts`, `$OO/src/server/rpc/run-past-disconnect.ts`);
   longer or must-not-lose work → a DO with an alarm.
 - Crons, Vercel Schedules, Queues, Workflow → a Cron Trigger on the Web Worker for global sweeps;

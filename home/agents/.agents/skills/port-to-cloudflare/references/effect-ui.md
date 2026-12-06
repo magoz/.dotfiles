@@ -124,4 +124,7 @@ Traps (where o-o hit them): `Effect.serviceOption` defaults that silently fall b
 (`silent-fallback`); a Tailwind override appended with `.class()` loses to stylesheet order
 (`unmerged-override`); ui-kit overlays portal inside the host, not `body` (host `focus-within`
 sees them); TestHost records Mounts without running them (DOM behaviour needs a `*.dom.test.ts` or
-e2e); two Commands' fibers start in no promised order (order sends explicitly).
+e2e); two Commands' fibers start in no promised order (order sends explicitly). Next refetched
+dynamic pages on every navigation, so `revalidatePath` lists are narrower than a Query cache
+needs: refetch a page's queries on entry and invalidate tags wider than the old revalidations
+(prata found three gaps).
