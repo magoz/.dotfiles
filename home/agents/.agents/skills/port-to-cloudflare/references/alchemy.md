@@ -143,33 +143,40 @@ would need "Account API Tokens Write". Options:
 deploy with `domain: null`, or detach in the dashboard (Worker → Domains); dropping `domain` alone
 leaves the attachment.
 
-## CI's API token (owner creates; exception in ADR 0072)
+## CI's API token: the factory's shared `ci-deploy`
 
-Custom token, one account, one zone, with an expiry:
+One Cloudflare deploy token for every project, not one per project (owner, 2026-12-06): the
+factory's `ci-deploy`, in the factory item (vault `provision-<factory>`, item `provision`, section
+`deploy`, field `cloudflare_api_token`; names only, never read it). `provision factory --only
+github` writes it into the project's `production` Environment as `CLOUDFLARE_API_TOKEN`. A port
+makes no token of its own: its deploy must fit the shared token's permissions, and a port that
+needs another group changes the shared token for every project (the owner's call). Its scope: the
+account; zone resources: all zones in the account.
 
-| Scope   | Permission                  | For                                                  |
-| ------- | --------------------------- | ---------------------------------------------------- |
-| Account | Workers Scripts: Edit       | Workers, versions, DO classes, state store Worker, `wrangler rollback` |
-| Account | Hyperdrive: Edit            | the stage's Hyperdrive                               |
-| Account | Secrets Store: Edit         | the state store's token and key                      |
-| Account | Account Settings: Read      | account lookups                                      |
-| Account | Workers R2 Storage: Read    | bucket lookups (only with R2)                        |
-| Account | Containers: Edit            | only with Cloudflare Containers                      |
-| Account | Browser Rendering: Edit     | only with a `BROWSER` binding                        |
-| Account | Workers Tail: Read          | optional, `alchemy logs --tail`                      |
-| Zone    | Zone: Read                  | the zone's lookup                                    |
-| Zone    | Workers Routes: Edit        | the custom domain                                    |
+| Scope      | Permission               | For                                                                    |
+| ---------- | ------------------------ | ---------------------------------------------------------------------- |
+| Account    | Workers Scripts: Edit    | Workers, versions, DO classes, state store Worker, `wrangler rollback` |
+| Account    | Hyperdrive: Edit         | the stage's Hyperdrive                                                 |
+| Account    | Secrets Store: Edit      | the state store's token and key                                        |
+| Account    | Account Settings: Read   | account lookups                                                        |
+| Account    | Workers R2 Storage: Read | bucket lookups                                                         |
+| Account    | Containers: Edit         | Cloudflare Containers                                                  |
+| Account    | Browser Run: Edit        | a `BROWSER` binding                                                    |
+| Account    | Workers Tail: Read       | `alchemy logs --tail`                                                  |
+| Zone (all) | Zone: Read               | the zone's lookup                                                      |
+| Zone (all) | Workers Routes: Edit     | the custom domain                                                      |
 
-Proven on 2026-12-06 with o-o's token alone: Zone Read + Workers Routes Edit attach a custom domain;
-DNS Edit and SSL Edit are not needed; the full list then deployed production. The token cannot
-edit DNS, so move day's apex-record deletion takes another credential (`move-day.md` step 8). A
-permission list read from code is a guess (review category `untried-permission`): prove it with
-the token alone before move day, on a throwaway hostname
+o-o's production deploys with it (run 47698932928, smoke ok). Proven on 2026-12-06 with o-o's
+earlier per-project token alone (same groups, one zone): Zone Read + Workers Routes Edit attach a
+custom domain; DNS Edit and SSL Edit are not needed; the full list then deployed production. The
+token cannot edit DNS, so move day's apex-record deletion takes another credential (`move-day.md`
+step 8). A permission list read from code is a guess (review category `untried-permission`): prove
+the shared token alone on the app's own zone before move day, on a throwaway hostname
 (`$OO/platform/cloudflare/ci-domain-check/stack.ts`: one Worker, `workersDev: false`, the domain,
 local state only, refuses any stage but `ci-check`):
 
 ```sh
-read -rs CI_TOKEN                        # paste the CI token
+read -rs CI_TOKEN                        # paste the shared token (or pipe `op read …` into it)
 alone() {                                # only the token: no profile login, no other CLOUDFLARE_*
   env -i HOME="$HOME" PATH="$PATH" XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
     DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" \
@@ -188,7 +195,15 @@ a 403 that names it, and record it. `env -i` must keep `XDG_RUNTIME_DIR` and
 needs them (proven on o-o; `TERM=dumb` keeps the output plain). o-o's check: the hostname answered
 within ~10 s, the destroy left 0 DNS records and no Worker.
 
-Then the Environment holds this token, not `provision factory`'s shared one (`move-day.md` step 7).
+The Environment holds the shared token from the factory's `github` step (`move-day.md` step 7). To
+replace only the secret later, never rerun that step with `--on-existing overwrite`: it also
+rewrites `main`'s ruleset to require up-to-date branches and may drop the required `review` status.
+Set the secret alone:
+
+```sh
+op read "op://provision-<factory>/provision/deploy/cloudflare_api_token" |
+  gh secret set CLOUDFLARE_API_TOKEN --env production -R <owner>/<repo>
+```
 
 ## Hyperdrive and Neon
 

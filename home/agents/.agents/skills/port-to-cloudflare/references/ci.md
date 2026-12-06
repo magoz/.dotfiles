@@ -49,7 +49,10 @@ its own PRs in December 2026: a second precedent (`/home/magoz/dev/repos/.review
 - Secrets: only the `production` Environment holds `OP_SERVICE_ACCOUNT_TOKEN`; delete any
   repository-level secret of that name (`gh secret delete OP_SERVICE_ACCOUNT_TOKEN`). The
   Environment admits `main` only, no reviewers (merging is the approval). `provision factory --only
-  github` creates it with the three secrets and the ruleset.
+  github` creates it with the three secrets (`CLOUDFLARE_API_TOKEN`: the factory's shared
+  `ci-deploy`, one token for every project) and the ruleset. Rerunning it with `--on-existing
+  overwrite` rewrites the ruleset (strict up-to-date branches, `review` possibly dropped): replace a
+  secret alone with `gh secret set` (`alchemy.md`, "CI's API token").
 
 ## The `main` ruleset and review status
 

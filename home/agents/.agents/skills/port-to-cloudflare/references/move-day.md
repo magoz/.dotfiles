@@ -21,11 +21,11 @@ counts, and walk it with the owner. **O** = the owner does it (credentials, dash
    `pnpm cf:infra:check` (`alchemy.md`). Bucket key pair in the prod item (option B, proven:
    infra deploy with `--profile cloudflare-infra`, then the owner's `pnpm cf:r2-keys`).
    Production's files are in the bucket the Worker reads; CORS names `https://<domain>`.
-4. **O** CI token created (`alchemy.md` table, with an expiry) and the account's state store
-   bootstrapped (`pnpm exec alchemy state bootstrap`).
-5. **O** CI token proven alone on a throwaway hostname (`alchemy.md`, the `env -i` procedure):
-   domain attached, answered, destroyed clean. Keep the proven token at hand (a 0600 file outside
-   the repo) for step 7, and give it an expiry.
+4. **O** The app's deploy fits the factory's shared `ci-deploy` token (`alchemy.md` table; no
+   per-project token), and the account's state store bootstrapped
+   (`pnpm exec alchemy state bootstrap`).
+5. **O** The shared token proven alone on the app's zone, on a throwaway hostname (`alchemy.md`, the
+   `env -i` procedure): domain attached, answered, destroyed clean.
 6. **O** OAuth client IDs and secrets at hand; list every redirect URI that names the domain.
 7. **A** Credentials the new key cannot decrypt read as "reconnect", never an error, on every
    surface (lists, Test buttons, runs), each with a test over a row encrypted under another key
@@ -104,17 +104,16 @@ counts, and walk it with the owner. **O** = the owner does it (credentials, dash
    gh variable set DEPLOY_PRODUCTION --body true --repo <owner>/<repo>
    ```
 
-   The factory's `github` step writes the factory's *shared* Cloudflare deploy token into the
-   Environment, not the app's proven CI token (step 5 of "Before"). Set the proven one after it
-   (o-o did; the token from a 0600 file or `read -rs`, never echoed):
+   The factory's `github` step writes the shared `ci-deploy` token into the Environment as
+   `CLOUDFLARE_API_TOKEN`: the token every project deploys with. Never rerun the step with
+   `--on-existing overwrite` on a repository whose ruleset is tuned: it rewrites `main`'s ruleset
+   to require up-to-date branches and may drop the required `review` status. To set the token alone
+   (o-o, 2026-12-06):
 
    ```bash
-   read -rs CI_TOKEN && printf %s "$CI_TOKEN" |
-     gh secret set CLOUDFLARE_API_TOKEN --env production --repo <owner>/<repo>; unset CI_TOKEN
+   op read "op://provision-<factory>/provision/deploy/cloudflare_api_token" |
+     gh secret set CLOUDFLARE_API_TOKEN --env production -R <owner>/<repo>
    ```
-
-   A later `provision factory --only github --on-existing overwrite` puts the shared token back:
-   set the proven one again after any such run.
 
 8. **O** (or **A** with the owner's go) Domain off Vercel, then deploy: remove `<domain>` from the
    Vercel project, delete the apex record pointing at Vercel in the Cloudflare zone (leave every
@@ -231,8 +230,9 @@ Back to Vercel (the expensive path; decide it early, not after users wrote data)
 - `deploy-production`'s `if` without a status function is an implicit `success()` over the whole
   needs chain: with quarantine jobs a push skips, the deploy was skipped while `static`, `test`,
   `e2e` were green (o-o #748; `ci.md`).
-- The factory's `github` step puts its shared Cloudflare token in the Environment, not the proven
-  one; `--on-existing overwrite` does it again.
+- The factory's `github` step with `--on-existing overwrite` rewrites `main`'s ruleset (strict
+  up-to-date branches, the `review` status possibly dropped): replace a secret alone with
+  `gh secret set`.
 - A wrong but valid encryption key marks every stored credential unreadable on first load, and
   some stay marked after the key is fixed: check the key in the item before the first page load.
 - Timers start empty on a fresh production: anything due between the deploy and the first arm is
@@ -240,7 +240,8 @@ Back to Vercel (the expensive path; decide it early, not after users wrote data)
 - Rotating Resend early breaks Vercel's sign-in mail; restricting the GitHub Environment early can
   block Vercel's deployment reports.
 - A shell exporting an item's key (even empty) overrides the field: `cf:deploy` refuses it.
-- The CI token's permissions were a guess until proven alone (o-o needed only Zone Read + Workers
-  Routes Edit for the domain; the whole account list then deployed production).
+- The deploy token's permissions were a guess until proven alone (o-o needed only Zone Read +
+  Workers Routes Edit for the domain; the whole account list then deployed production; the shared
+  `ci-deploy` holds the same groups over all zones).
 - Minting an account API token (the R2 key pair, option B) fails Unauthorized under a Cloudflare
   OAuth login: use an API-token Alchemy profile (`--profile cloudflare-infra`; `alchemy.md`).

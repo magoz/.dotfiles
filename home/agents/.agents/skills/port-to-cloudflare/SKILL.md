@@ -317,11 +317,11 @@ is green; box results never gate production (`untrusted-gate`); workflow pushes 
 
 ### 6. Move day
 
-`references/move-day.md`: prerequisites (items, CI token proven alone, state store, R2/infra
-adopted, a data rehearsal on a Neon branch of production, credential reconnect UX), then in order:
-stop Vercel, retake stats, merge track → `main`, restore point, DB check, Resend rotation, GitHub
-Environment + `DEPLOY_PRODUCTION`, domain detach → CI deploy → smoke, domain checks, data steps,
-reconnects, timers, old secrets removed, final checks; rollback paths.
+`references/move-day.md`: prerequisites (items, the shared deploy token proven alone, state store,
+R2/infra adopted, a data rehearsal on a Neon branch of production, credential reconnect UX), then in
+order: stop Vercel, retake stats, merge track → `main`, restore point, DB check, Resend rotation,
+GitHub Environment + `DEPLOY_PRODUCTION`, domain detach → CI deploy → smoke, domain checks, data
+steps, reconnects, timers, old secrets removed, final checks; rollback paths.
 
 Exit: production serves from Cloudflare on its domain, smoke green, owner signed in and checked
 the core flows; Vercel paused, not deleted.
@@ -329,8 +329,10 @@ the core flows; Vercel paused, not deleted.
 Proven on o-o (2026-12-06): Vercel pause, Git deployments off and domain removal through Vercel's
 API, and the apex record's deletion through Cloudflare's with the owner's Alchemy OAuth token (exact
 calls in `references/move-day.md`); a new push, not a re-run, turns the deploy on; DNS negative
-caching after the record's deletion (up to 30 min: judge on public resolvers); the factory's shared
-CI token replaced by the proven one; data steps verify → hydrate → reconnects → arm → verify
+caching after the record's deletion (up to 30 min: judge on public resolvers); production then
+moved to the factory's shared `ci-deploy` token, which every port uses (no per-project token;
+`references/alchemy.md`, with the ruleset caveat of the `github` step's `--on-existing overwrite`);
+data steps verify → hydrate → reconnects → arm → verify
 `--complete`; GitHub's MCP takes a bearer PAT (no DCR).
 
 ### 7. Cleanup (after two quiet weeks)
@@ -342,7 +344,7 @@ CI token replaced by the proven one; data steps verify → hydrate → reconnect
   variables and `preview` Environment.
 - Supersede the Vercel ADRs; move plan decisions into ADRs; delete the plan; refresh `AGENTS.md`
   (stack line, commands, WHERE TO LOOK), README and patterns that still say Vercel/Next.
-- Set an expiry on the CI token; check the R2 key and AI Gateway keys rotate on a schedule.
+- Check the R2 key and AI Gateway keys rotate on a schedule (the deploy token is the factory's).
 
 Exit: `rg -n "vercel|next/|react" --glob '!node_modules'` shows only history; docs check passes.
 
