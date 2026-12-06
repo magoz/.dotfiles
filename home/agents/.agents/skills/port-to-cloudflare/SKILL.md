@@ -50,7 +50,8 @@ lessons in o-o ADR 0071 and `$OO/plans/ci-deploy-setup.md`. ADRs hold no run log
   their directory, so start one with a one-line prompt, `session_move` it to the worktree, then
   send the task. Its references go in as one gitignored text bundle (`.ref/o-o-reference.txt`,
   files concatenated with headers): a `.ref/` tree of `.ts` files is picked up by `tsc`, lint and
-  Vitest. Tell it to run suites in the foreground with explicit timeouts: a child session that ends
+  Vitest. `git rev-parse --git-path info/exclude` in a worktree is the main
+  checkout's shared file: add `.ref/` there once, not per worktree. Tell it to run suites in the foreground with explicit timeouts: a child session that ends
   its turn "waiting for background notifications" stalls (prata M1).
 - Cleanup code (reapers, `down`, sweeps) ships dry-run first and is proven against other checkouts'
   resources before it deletes anything (o-o #686's test-pg reaper deleted 9 foreign containers:
