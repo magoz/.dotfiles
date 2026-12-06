@@ -123,7 +123,9 @@ push applies no list.
    over SSH; prove the box path with one manual `runner=box` run.
 5. `package.json` `provision.factory.github.requiredChecks` names the aggregates.
 
-Traps: a re-run keeps its original run's `vars` (and commit): re-running a run from before
+Traps: a PR whose base moved into a conflict runs no `pull_request` workflow at all (no check
+appears; a watch on its checks never ends): check `mergeable` and merge the base in first (prata
+#14); a re-run keeps its original run's `vars` (and commit): re-running a run from before
 `DEPLOY_PRODUCTION` was set deploys nothing, so turning the deploy on takes a new push to `main`; a
 PR into a non-`main` base runs no `verify` (o-o's track relied on the gate); e2e on
 GitHub needs Docker only if the stack starts containers; `queue: max` is valid GitHub syntax that
