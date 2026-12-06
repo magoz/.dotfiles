@@ -214,7 +214,16 @@ checks per request, mail connects by name); Node-only modules need build-time sw
 - Auth: Better Auth on the request's `Db` pool, `/api/auth/*` as a route, origin from `APP_ORIGIN`
   (the stack binds the Worker URL or custom domain), OAuth callbacks trust the configured origin,
   never forwarded headers. React Email templates → static HTML from a snapshot test
-  (`$OO/src/lib/services/resend/emails/otp-html.ts`).
+  (`$OO/src/lib/services/resend/emails/otp-html.ts`). Better Auth reads `NODE_ENV` at module load
+  and the stack binds none, so on Workers it is not in production mode: rate limits off, a missing
+  secret falls back to its public default. Pass `secret` (fail closed), `rateLimit: { enabled:
+  true, storage: 'database' }` (isolates don't share memory) and `ipAddressHeaders:
+  ['cf-connecting-ip']` explicitly, bind `NODE_ENV=production` on deployed stages, and run the
+  auth hardening tests under `NODE_ENV=production` (its origin check is off under `test`) (prata
+  P4 review).
+- RPC defects: `Schema.Defect` sends a handler defect's message and cause to the browser, and a
+  failing request-services layer is logged raw by `HttpEffect.toWebHandler`: build request
+  services first (sanitized report + bare 500) and catch defects into a fixed `'Internal error'`.
 - Post-response work: `after()` → `waitUntil` (≤ 30 s after the response, for all the work one
   response schedules: chained steps add up, prata's finish was 15 s + 20 s;
   `$OO/src/lib/services/runtime/wait-until.ts`, `$OO/src/server/rpc/run-past-disconnect.ts`);
