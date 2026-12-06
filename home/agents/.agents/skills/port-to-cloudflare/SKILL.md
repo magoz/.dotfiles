@@ -144,9 +144,11 @@ work has 30 s after the response on Workers (`waitUntil`); anything longer needs
   Local `wrangler dev`/workerd never see a client disconnect: test cancellation through a front
   Worker that aborts its call.
 - Subagents (`explore`, `general`) cannot read outside their working directory. Give them
-  references through a gitignored copy inside the worktree: `git archive origin/main` of o-o and
-  this skill into `.ref/`, excluded via `$(git rev-parse --git-path info/exclude)`. Never copy
-  credential files.
+  references through a copy inside the worktree: `git archive origin/main` of o-o and this
+  skill into `node_modules/.ref/` (a top-level `.ref/` is picked up by vitest's test search; every
+  tool ignores `node_modules`; recopy after a reinstall that wipes it). Never copy credential
+  files. `pr-reviewer` has no shell: hand it the diff, a clean base tree (`git archive <base>`)
+  and the plan as files there, and name the review axes (Spec, Standards, Knowledge), or it stops.
 
 ### 1. Platform
 
