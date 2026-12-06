@@ -43,6 +43,13 @@ lessons in o-o ADR 0071 and `$OO/plans/ci-deploy-setup.md`. ADRs hold no run log
   The `review` commit status is set only on the exact reviewed head, once ready and green.
 - Process safety: never kill a process you did not start, not even a stale-looking one: check it is
   your shell's child or a PID you recorded. Background test runs use `timeout: 0` and log to a file.
+- Delegating: a subagent works in its own worktree (`git worktree add` off `origin/main` or the
+  track, then `provision env --repo <wt> --database --non-interactive`); subagents only read inside
+  their directory, so start one with a one-line prompt, `session_move` it to the worktree, then
+  send the task. Its references go in as one gitignored text bundle (`.ref/o-o-reference.txt`,
+  files concatenated with headers): a `.ref/` tree of `.ts` files is picked up by `tsc`, lint and
+  Vitest. Tell it to run suites in the foreground with explicit timeouts: a child session that ends
+  its turn "waiting for background notifications" stalls (prata M1).
 - Cleanup code (reapers, `down`, sweeps) ships dry-run first and is proven against other checkouts'
   resources before it deletes anything (o-o #686's test-pg reaper deleted 9 foreign containers:
   Docker 29 prints `<no value>` for a missing label).
