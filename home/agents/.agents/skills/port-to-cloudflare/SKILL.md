@@ -26,6 +26,7 @@ lessons in o-o ADR 0071 and `$OO/plans/ci-deploy-setup.md`. ADRs hold no run log
 | WebSockets, voice, audio, token minting | `references/realtime.md`                   |
 | CI: verify.yml, box, gate, fast tier    | `references/ci.md`                         |
 | Move day and rollback                   | `references/move-day.md`                   |
+| Multi-user: users, roles, invites       | `references/multi-user.md`                 |
 | Local setup, values, factory runs       | the `provision` skill                      |
 | Checking the running app                | `$OO/.agents/skills/verify-app/SKILL.md`   |
 | Concurrency (DOs, timers, leases)       | the `formal-verification` skill            |
@@ -199,6 +200,8 @@ checks per request, mail connects by name); Node-only modules need build-time sw
   dream timer). Live per-entity state (sockets, a session, a room) → one DO per entity.
 - Multi-user apps: replace `ownerCall` with the app's own per-call auth (user proof, roles, admin
   layer), same shape: typed refusal, `Unauthenticated` signs out, only unexpected failures reported.
+  The full variant (middleware, scoping, DO naming, MCP, bootstrap, isolation tests):
+  `references/multi-user.md`.
 
 Exit: no `'use server'` left on the track; every action has its RPC with a `test:rpc` case
 (in-process, signed in, real DB); every route has a test; `pnpm check:worker-size` passes.
@@ -329,13 +332,19 @@ build runs migrations). What is special:
   and keep `lib/voice/` (pure) as is. `references/realtime.md` has the decision and the traps.
 - **Audio worklets** (`public/audio/prata-*-worklet.js`) stay static assets loaded by a scoped
   client service; o-o's `Microphone.ts` is the Effect UI pattern.
-- **PWA**: installed apps keep the origin, so the domain must not change; the new `public/sw.js` at
-  the same URL and scope must take over and delete the old app's `prata-*` caches; it must still
-  never cache `/api/*`, HTML or the Live socket.
+- **Multi-user** (owner, 2026-12-06): keep users, roles, invites and per-user scoping; follow
+  `references/multi-user.md` wherever o-o assumes one owner.
+- **Domain**: `prata.oox.sh` is on Vercel DNS like eat's (`oox.sh`); production had one user and no
+  meaningful data on 2026-12-06, so the plan proposes `prata.o-o.co` (one PWA reinstall). The new
+  `public/sw.js` still never caches `/api/*`, HTML or the Live socket and deletes `prata-*` caches
+  it doesn't own.
 - **Streams and bytes**: `/api/meaning` (NDJSON), `/api/practice-audio/...` (TTS bytes),
-  `/api/export` (download) stay HTTP routes; 34 action files become RPC groups.
-- **`after()`** in finish-conversation (final assessment, ≤ 15 s), practice warm-up and passage
-  re-assessment: `waitUntil` fits the first; check the others' durations against 30 s.
+  `/api/export` (download) stay HTTP routes; 24 action files (34 with their tests) become RPC
+  groups.
+- **`after()`** × 5 (finish, recover, practice start, practice page warm-up, passage
+  re-assessment), all best-effort: `waitUntil` with budgets under 30 s; measure the warm-ups.
+- State as of 2026-12-06: `plans/cloudflare-port.md` on the track `port/cloudflare`
+  (`/home/magoz/dev/repos/prata-port-cloudflare`).
 - **Origins**: `lib/services/auth/auth-origin-config.ts` reads `VERCEL_*`; migrations guard on
   `VERCEL_ENV` (`lib/services/db/deploy-migrations.ts`): replace with `APP_ORIGIN` and `cf:deploy`.
 - Bumps first: `effect` to ≥ 4.2.0, Drizzle to its own Postgres driver (drop `pg`), on `main` as
