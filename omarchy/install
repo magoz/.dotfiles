@@ -34,7 +34,7 @@ mise which pnpm >/dev/null 2>&1 || mise use --global pnpm@latest
 # Whole directories: replace Omarchy's seeded copy so none of its files load
 # alongside mine.
 owned_dirs=(.config/nvim .config/lazygit .local/share/worktree)
-folded=(nvim lazygit scripts zsh)
+folded=(nvim lazygit scripts zsh agenda)
 # Single files merged into directories Omarchy or apps also use (~/.config/hypr keeps
 # its machine-local monitors.lua, ~/.agents/skills keeps Omarchy's skills,
 # ~/.config/herdr keeps Herdr's runtime state).
@@ -129,6 +129,7 @@ systemctl --user enable --now vicinae.service
 
 # Dependencies resolve from the linked source paths inside this repository.
 mise exec -- bun install --frozen-lockfile --cwd "$HOME_PACKAGES/scripts/.local/share/worktree"
+mise exec -- bun install --frozen-lockfile --cwd "$HOME_PACKAGES/agenda/.local/share/agenda"
 
 "$HOME/.local/bin/update-zsh-completions"
 [[ $(getent passwd "$USER" | cut -d: -f7) == */zsh ]] || chsh -s /usr/bin/zsh
@@ -146,6 +147,8 @@ systemctl --user enable --now kef-wake.service
 # Apple keyboard/trackpad battery levels in Omarchy's Bluetooth panel (bt-battery).
 omarchy pkg add python-dbus python-gobject
 systemctl --user enable --now bt-battery.service
+# Calendar events in the bar clock's panel (agenda): calendars go in ~/.config/agenda/calendars.json.
+systemctl --user enable --now agenda.timer
 if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
   hyprctl reload >/dev/null
 fi

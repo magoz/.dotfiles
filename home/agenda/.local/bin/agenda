@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# agenda: fetch the Google calendars in ~/.config/agenda/calendars.json (secret
+# iCal links) into ~/.cache/agenda/events.json for the clock panel in the
+# Omarchy bar. TypeScript on Bun; run by agenda.timer every 5 minutes.
+set -euo pipefail
+
+app=${XDG_DATA_HOME:-$HOME/.local/share}/agenda
+# systemd user services don't get mise's shims on PATH.
+bun=$(command -v bun || mise which bun 2>/dev/null || true)
+if [[ -z $bun || ! -x $bun ]]; then
+  echo "agenda: bun is required (mise use --global bun@latest)" >&2
+  exit 127
+fi
+if [[ ! -d $app/node_modules ]]; then
+  echo "agenda: dependencies missing; run: (cd $app && bun install --frozen-lockfile)" >&2
+  exit 127
+fi
+exec "$bun" "$app/src/main.ts" "$@"

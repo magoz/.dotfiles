@@ -86,6 +86,10 @@ o.bind("SUPER + SHIFT + K", "Leader menu", "wlr-which-key")
 hl.unbind("SUPER + SHIFT + C")
 o.bind("SUPER + SHIFT + C", "Calendar", { webapp = "https://calendar.google.com/" })
 
+-- The bar clock is the agenda module (bar/modules/agenda.qml), not omarchy.clock.
+hl.unbind("SUPER + CTRL + ALT + D")
+o.bind("SUPER + CTRL + ALT + D", "Calendar", "omarchy-shell agenda toggle")
+
 -- Vicinae as the launcher, like Raycast on macOS (it learns from launches; Omarchy's menu doesn't).
 -- The Omarchy menu stays on the bar's menu button; every other SUPER+SPACE combo is an Omarchy default.
 hl.unbind("SUPER + SPACE")

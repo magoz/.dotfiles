@@ -1,0 +1,10 @@
+[Unit]
+Description=Sync Google calendars for the clock panel every 5 minutes (agenda)
+
+[Timer]
+OnStartupSec=10s
+OnCalendar=*:0/5
+Persistent=true
+
+[Install]
+WantedBy=timers.target

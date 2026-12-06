@@ -18,10 +18,24 @@
       ],
       "center": [
         {
-          "id": "omarchy.clock",
+          "id": "agenda",
+          "type": "qml",
           "format": "HH:mm MMM d, ddd",
           "formatAlt": "d MMMM 'W'ww yyyy",
-          "verticalFormat": "HH\n—\nmm"
+          "cities": [
+            {
+              "name": "Stockholm",
+              "zone": "Europe/Stockholm"
+            },
+            {
+              "name": "New York",
+              "zone": "America/New_York"
+            },
+            {
+              "name": "Los Angeles",
+              "zone": "America/Los_Angeles"
+            }
+          ]
         }
       ],
       "right": [
@@ -61,23 +75,6 @@
         {
           "id": "weather",
           "type": "qml"
-        },
-        {
-          "id": "omarchy.elsewhen",
-          "cities": [
-            {
-              "name": "Stockholm",
-              "zone": "Europe/Stockholm"
-            },
-            {
-              "name": "New York",
-              "zone": "America/New_York"
-            },
-            {
-              "name": "Los Angeles",
-              "zone": "America/Los_Angeles"
-            }
-          ]
         },
         {
           "id": "omarchy.system-update"

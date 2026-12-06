@@ -49,6 +49,7 @@ home/agents/.agents/skills/10x-downstream
 
 # local Effect CLIs (deps are installed locally, not vendored)
 home/scripts/.local/share/worktree/node_modules
+home/agenda/.local/share/agenda/node_modules
 
 # vim temp files
 *.swp

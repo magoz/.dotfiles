@@ -1,0 +1,10 @@
+[Unit]
+Description=Sync Google calendars for the clock panel (agenda)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/agenda sync
+# 1: some calendar failed; the rest is written and the panel shows why.
+SuccessExitStatus=1
