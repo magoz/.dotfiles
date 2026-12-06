@@ -96,10 +96,10 @@ counts, and walk it with the owner. **O** = the owner does it (credentials, dash
    to an Environment named "Production"; restricting earlier could block it):
 
    ```bash
-   gh api -X PUT repos/<owner>/<repo>/environments/production \
-     -F 'deployment_branch_policy[protected_branches]=false' \
-     -F 'deployment_branch_policy[custom_branch_policies]=true'
-   gh api -X POST repos/<owner>/<repo>/environments/production/deployment-branch-policies -f name=main
+   gh api -X PUT repos/<owner>/<repo>/environments/production --input - \
+     <<<'{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
+   gh api -X POST repos/<owner>/<repo>/environments/production/deployment-branch-policies \
+     -f name=main -f type=branch                       # both proven on o-o, before the factory
    provision factory --checkout <checkout> --only github --on-existing reuse   # O, passphrase
    gh variable set DEPLOY_PRODUCTION --body true --repo <owner>/<repo>
    ```
