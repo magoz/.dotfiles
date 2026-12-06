@@ -108,6 +108,24 @@ Traps: old-stack env names baked into code (`VERCEL_URL`, `VERCEL_ENV`, `VERCEL_
 origin config or migration guards) silently fall through on Workers: list each reader. `after()`
 work has 30 s after the response on Workers (`waitUntil`); anything longer needs a DO.
 
+- Check the production domain's nameservers before deciding anything about it (DoH:
+  `curl -s -H 'accept: application/dns-json' 'https://cloudflare-dns.com/dns-query?name=<zone>&type=NS'`;
+  the box has no `dig`). Eat's `eat.oox.sh` is on Vercel DNS, and `oox.sh` carries other
+  services too (the `infra` skill). A Worker custom domain needs its zone in
+  the deploy's Cloudflare account, so a zone on Vercel DNS means one of three things: a new domain
+  on a Cloudflare zone (o-o.co, magoz.com, saganord.com are there; Aha's precedent is
+  `aha.o-o.co` with a Vercel redirect), moving the zone (an attended infra change), or Cloudflare
+  for SaaS. A new domain changes the origin: the PWA is reinstalled, every session ends, MCP
+  clients change their URL, OAuth redirect URIs and CORS change. Rollback becomes "unpause
+  Vercel", with no DNS change at all.
+- MCP continuity: snapshot production's `tools/list` before porting and make the new server
+  equal it (a contract test). Keys stored as hashes in the same database survive the move, so
+  clients change at most their URL.
+- Subagents (`explore`, `general`) cannot read outside their working directory. Give them
+  references through a gitignored copy inside the worktree: `git archive origin/main` of o-o and
+  this skill into `.ref/`, excluded via `$(git rev-parse --git-path info/exclude)`. Never copy
+  credential files.
+
 ### 1. Platform
 
 Build `platform/cloudflare/stack.ts` + `alchemy.run.ts`, the Worker entry, Hyperdrive, local dev,
