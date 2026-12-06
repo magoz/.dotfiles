@@ -88,6 +88,14 @@ Order: login and shell first (they unblock every e2e), then pages by traffic, th
    # then both again in the other colour scheme; check `agent-browser errors` and `console`
    ```
 
+   Signing in to a deployed app (owner's OK): Better Auth stores OTPs hashed (`storeOTP:
+   'hashed'`), so the database cannot give the code. Request it on `/login` with `agent-browser`,
+   read it from the owner's mail with o-o's read-only Gmail tool (`tools["o-o"].gmail`,
+   `list_messages` `newer_than:1h`, then `get_message` `minimal` snippet), type it, then
+   `agent-browser state save` (0600, deleted after). Talk/voice in headless Chrome:
+   `--args "--use-fake-ui-for-media-stream,--use-fake-device-for-media-stream"` (proven on prata
+   2026-12-06: a real GPT-Live turn and finish). Watches on `vercel` output: it writes to stderr.
+
    Put the pairs in the PR body; every difference is fixed or listed as a product decision for the
    owner (then recorded in the ADR's "Product decisions", as o-o ADR 0057 lists them).
 4. Check desktop and phone, light and dark, keyboard focus, touch targets (44 px), reduced motion.
