@@ -15,8 +15,9 @@ Workers and a session runtime most apps don't need).
 `$OO` = `/home/magoz/dev/repos/o-o` on `main` (`git -C "$OO" pull --ff-only` first). o-o's track
 merged into `main` on move day, 2026-12-06 (#746), and is frozen; its worktree
 `/home/magoz/dev/repos/o-o-feat-native-session-runtime-effect-ui` holds the same paths as of then.
-"o-o ADR NNNN" is `$OO/docs/adr/NNNN-*.md`; o-o's move day, as run and corrected: o-o ADR 0073,
-"Move day".
+"o-o ADR NNNN" is `$OO/docs/adr/NNNN-*.md`. o-o's move day as run: the Move day item of
+`$OO/plans/native-session-runtime.md` (until phase 4's G deletes the plan; then git history); its
+lessons in o-o ADR 0071 and `$OO/plans/ci-deploy-setup.md`. ADRs hold no run logs (o-o #752).
 
 | Topic                                   | Reference                                  |
 | --------------------------------------- | ------------------------------------------ |

@@ -1,7 +1,8 @@
 # Move day: Vercel → Cloudflare
 
-Generic checklist from o-o's, run on 2026-12-06 (what ran and what its checklist had wrong: o-o ADR
-0073, "Move day"; the deploy's runbook `$OO/plans/ci-deploy-setup.md`). Everything below marked
+Generic checklist from o-o's, run on 2026-12-06 (what ran: the Move day item of
+`$OO/plans/native-session-runtime.md`; the lessons: o-o ADR 0071 and the deploy's runbook
+`$OO/plans/ci-deploy-setup.md`). Everything below marked
 "proven" ran on o-o's move day. Write the app's own copy into its plan with real names, owners and
 counts, and walk it with the owner. **O** = the owner does it (credentials, dashboards,
 `provision factory`, `op`); **A** = the agent may run it. Placeholders: `<app>`, `<owner>/<repo>`,
