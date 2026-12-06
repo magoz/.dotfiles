@@ -24,7 +24,8 @@ its own PRs in December 2026: a second precedent (`/home/magoz/dev/repos/.review
 - Caches: only `main` pushes save (a PR's entries are its own and evict `main`'s); PRs restore;
   `static` saves the installed tree on `main` pushes.
 - Concurrency: per PR ref (cancel superseded), per `main` SHA and per manual run (run to the end);
-  in the box layout all runs share `verify-box`, `queue: max`, never cancelled.
+  in the box layout `verify-box-<PR ref>` (superseded runs cancelled) and `verify-box-<run id>` per
+  manual run, as o-o since the two-run trial; the minter, not GitHub, admits one full run at a time.
 - `deploy-production`: `needs: [static, test, e2e]` with an `if` that reads each need's result
   explicitly (o-o #748, `$OO/.github/workflows/verify.yml`):
 
