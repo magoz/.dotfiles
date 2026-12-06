@@ -41,6 +41,8 @@ lessons in o-o ADR 0071 and `$OO/plans/ci-deploy-setup.md`. ADRs hold no run log
 - Reviews: every PR gets an agent review; accepted blockers and should-fixes become rows of
   `docs/review-findings/<PR>.md` when the repo keeps that ledger (o-o `docs/review-findings.md`).
   The `review` commit status is set only on the exact reviewed head, once ready and green.
+  The `pr-reviewer` agent has no shell: it reads files only, so the orchestrator (or CI) runs
+  `tsc`, lint, tests and `drizzle-kit check` on the reviewed head before setting `review`.
 - Process safety: never kill a process you did not start, not even a stale-looking one: check it is
   your shell's child or a PID you recorded. Background test runs use `timeout: 0` and log to a file.
 - Delegating: a subagent works in its own worktree (`git worktree add` off `origin/main` or the
