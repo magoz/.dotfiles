@@ -128,7 +128,13 @@ work has 30 s after the response on Workers (`waitUntil`); anything longer needs
   Vercel", with no DNS change at all.
 - MCP continuity: snapshot production's `tools/list` before porting and make the new server
   equal it (a contract test). Keys stored as hashes in the same database survive the move, so
-  clients change at most their URL.
+  clients change at most their URL. `@modelcontextprotocol/server` 2.x (`createMcpHandler`,
+  stateless) runs on workerd unchanged (it has a `workerd` build, no shims; eat spike
+  2026-12-06). Workers cancel on disconnect: to keep a write and its audit atomic, set the
+  `enable_request_signal` compatibility flag and wrap the whole request in `waitUntil`
+  (`cloudflare:workers` export); either one alone loses the audit or never interrupts reads.
+  Local `wrangler dev`/workerd never see a client disconnect: test cancellation through a front
+  Worker that aborts its call.
 - Subagents (`explore`, `general`) cannot read outside their working directory. Give them
   references through a gitignored copy inside the worktree: `git archive origin/main` of o-o and
   this skill into `.ref/`, excluded via `$(git rev-parse --git-path info/exclude)`. Never copy
