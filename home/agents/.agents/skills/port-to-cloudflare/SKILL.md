@@ -197,7 +197,11 @@ expiry), the factory run, the `alchemy state bootstrap` (`references/alchemy.md`
 Traps: workerd throws on `fetch(…, { redirect: 'error' })`: send `redirect: 'manual'` and refuse
 3xx yourself (prata P7: every AI Gateway call failed on the Worker); `import 'server-only'` does not
 resolve in the Worker build: swap it for an empty module (the client boundary plugin stays the
-guard); a Worker over 64 MiB uncompressed is refused (measure with Alchemy's own build); a cold
+guard); workerd's `DecompressionStream` takes every write at once (a 16 KiB pull source through
+`pipeThrough` inflated a 3.7 GiB gzip bomb to +1.2 GiB RSS): write the next slice only after the
+output was read and the inflater idled, and prove bounds with a high-ratio bomb inside workerd
+(prata P6); budget memory per request against 128 MB (a 30 MB JSON import peaked at +165 MiB on
+Node); a Worker over 64 MiB uncompressed is refused (measure with Alchemy's own build); a cold
 isolate evaluates every statically imported route (o-o: lazy routes cut a cold `/rpc` from 0.6-0.7 s
 CPU to 0.2-0.3 s); Workers `fetch` ignores a socket `lookup` and sockets refuse pinned IPs (SSRF
 checks per request, mail connects by name); Node-only modules need build-time swaps
