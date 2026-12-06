@@ -118,6 +118,14 @@ Order: login and shell first (they unblock every e2e), then pages by traffic, th
   streams. With `assets_navigation_prefers_asset_serving` (compatibility date ≥ 2025-04-01) a
   navigation is served `index.html` without the Worker unless its path is in `runWorkerFirst`
   ([SPA routing](https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/)).
+- Platform routing traps (prata P8 review): static assets' default `html_handling`
+  (`auto-trailing-slash`) answers `/index.html` with a 307 to `/`, so a service worker that
+  precaches `/index.html` and refuses redirects never installs: precache `/`; a script
+  (non-navigation) request to an SPA path is not served the SPA, it reaches the Worker (404), so a
+  stale-chunk probe must request `/`, not `location.href`. Node fakes of these fetches must mirror
+  Cloudflare, and the service worker is proven on a production build under workerd.
+- Fonts: `next/font` gave a metric-adjusted fallback and a preload; a Fontsource import alone
+  (`font-display: swap`) shifts layout: add a `size-adjust`ed fallback `@font-face` and preload.
 - Replacing an installed app's worker: keep the script path and scope; the new script deletes the
   old app's caches on `activate` (by its cache-name prefix) and never serves the old app's shell. The
   origin must stay the same for installs to survive (move the domain, never the app).
