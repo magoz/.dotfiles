@@ -126,6 +126,10 @@ Order: login and shell first (they unblock every e2e), then pages by traffic, th
   Cloudflare, and the service worker is proven on a production build under workerd.
 - Fonts: `next/font` gave a metric-adjusted fallback and a preload; a Fontsource import alone
   (`font-display: swap`) shifts layout: add a `size-adjust`ed fallback `@font-face` and preload.
+  Serve Google's exact font files, not Fontsource's rebuild: same version and advances, but an
+  extra `prep` table makes Chromium on FreeType without subpixel positioning (Android, headless)
+  round widths differently and wrapped a label that fit by 3/64 px (prata font-parity PR); pin the
+  files' sha256 in a test.
 - Replacing an installed app's worker: keep the script path and scope; the new script deletes the
   old app's caches on `activate` (by its cache-name prefix) and never serves the old app's shell. The
   origin must stay the same for installs to survive (move the domain, never the app).
