@@ -181,7 +181,8 @@ Panel {
     open: root.opened
     centerOnBar: false
     focusTarget: panel.loadedContent
-    contentWidth: panel.fittedContentWidth(root.gridWidth)
+    // The card's width takes its padding and border too, not only the grid's.
+    contentWidth: panel.fittedContentWidth(root.gridWidth + panel.padding * 2 + Style.space(12))
     contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
 
     content: PanelKeyCatcher {
@@ -260,6 +261,7 @@ Panel {
 
           Column {
             id: grid
+            anchors.horizontalCenter: parent.horizontalCenter
             spacing: Style.space(2)
 
             WheelHandler {
