@@ -57,9 +57,11 @@
 -- hl.gesture({ fingers = 3, direction = "right", action = function() hl.dispatch(hl.dsp.focus({ direction = "r" })) end })
 
 -- Mac-style ("natural") scrolling for both the mouse wheel and the trackpad.
+-- Pointer speed for mouse and trackpad: -1 (slowest) to 1 (fastest), default 0.
 hl.config({
   input = {
     natural_scroll = true,
+    sensitivity = 0.3,
     touchpad = { natural_scroll = true },
   },
 })
