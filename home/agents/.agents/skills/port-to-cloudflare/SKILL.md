@@ -160,6 +160,11 @@ work has 30 s after the response on Workers (`waitUntil`); anything longer needs
   rebase it onto the track (dropping them) before merging it.
 - Parallel page PRs collide on shared kit pieces and on deviation numbers: name one owner for each
   new kit piece up front, and hand out V-number ranges per PR (or renumber at each rebase).
+- Agent-run review UIs (the per-run object's pause answered from a page): record which answer was
+  sent (accept vs cancel) per request; a cancel whose outcome is unknown, failed, dropped or
+  aborted ends quietly, never with "couldn't confirm this was saved" copy. On a remount that
+  replays the log from seq 0, keep answer buttons off until Postgres confirms the request is still
+  open. eat hit both twice (recipes, planner); brief the first surface's pattern to the others.
 
 ### 1. Platform
 
