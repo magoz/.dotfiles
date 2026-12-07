@@ -202,7 +202,7 @@ BarWidget {
       property Item stats: null
       visible: !!root.sun && !!stats && stats.visible
       width: stats ? stats.width : 0
-      height: visible ? sunStat.implicitHeight : 0
+      height: visible ? childrenRect.height : 0
 
       Repeater {
         model: root.sun ? [
