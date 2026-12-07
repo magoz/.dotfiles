@@ -109,6 +109,12 @@ scoped graph), `services/AudioOutput.ts`, `services/SpokenReplies.ts`, `Pcm16Res
   module (o-o); a worklet runs only while connected towards the destination (a zero-gain node).
 - Resume the context inside the user's gesture; handle `visibilitychange`, interruptions and a
   muted track as messages; wake lock while talking.
+- Lazy voice code vs the iOS gesture: keep the microphone/`AudioContext` graph in the page's own
+  chunk (it must open inside the tap) and start the heavy session chunk's import in parallel from
+  the page's lazy loader, not after mount (prata P13 review). Use the monotonic clock
+  (`monotonicTimeNanosUnsafe`, not `currentTimeMillis`) for every session timer; close the
+  conversation's scope on every exit (`onExit`), bound its RPCs with timeouts, and check the
+  signed-in session before every send, including start/recover and the meaning stream.
 - Updates reach `update` batched (o-o batches ~32 ms); levels are a Subscription sampling about
   every 100 ms, never one message per audio frame. Audio data never enters the Model.
 - A pure, framework-free coordinator (prata's `lib/voice/`) stays as is: wrap it in a client
