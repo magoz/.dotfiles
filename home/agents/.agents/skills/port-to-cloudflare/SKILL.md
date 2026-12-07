@@ -376,6 +376,18 @@ to the factory's shared `ci-deploy` token, which every port uses (no per-project
 ruleset differs from the factory's); data steps verify → hydrate → reconnects → arm → verify
 `--complete`; GitHub's MCP takes a bearer PAT (no DCR).
 
+Learned on eat (2026-12-07, owner skipped soak, rehearsal and restore point; Neon PITR 7 days as
+fallback, pause time recorded): the merge's push sat queued 68 min on the box after a GitHub Actions
+outage, so downtime was ~75 min, not 20–25. Before pausing Vercel check githubstatus Actions and the
+box queue; when the Worker gets a new domain and no stateful cron conflict exists (e.g. 0 Withings
+connections), consider pausing Vercel only once `deploy-production` has started. Vercel from the
+owner's CLI login, no token: `vercel api "/v9/projects/<prj>?teamId=<team>" -X PATCH --input -`
+with `{"gitProviderOptions":{"createDeployments":"disabled"}}`, then
+`vercel api "/v1/projects/<prj>/pause?teamId=<team>" -X POST` (ids in `.vercel/project.json`).
+The factory's shared deploy token deployed eat first time (no separate proof). `opencode reload`
+may print a stack trace yet reload; confirm with `opencode mcp list`. `cf:cron` by hand needs the
+`provision-prod` service account token (owner only).
+
 ### 7. Cleanup (after two quiet weeks)
 
 - Delete Vercel-only code, shims and the temporary cutover CLI/routes; drop `vercel.json` once the
