@@ -134,7 +134,7 @@
       // EAT_MCP_KEY, exported from ~/.env by opencode.service (restart after changing it).
       "eat": {
         "type": "remote",
-        "url": "https://eat.oox.sh/mcp",
+        "url": "https://eat.o-o.co/mcp",
         "protocol": "2026-07-28",
         "oauth": false,
         "headers": { "Authorization": "Bearer {env:EAT_MCP_KEY}" }
