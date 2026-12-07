@@ -204,7 +204,11 @@ output was read and the inflater idled, and prove bounds with a high-ratio bomb 
 Node); a Worker over 64 MiB uncompressed is refused (measure with Alchemy's own build); a cold
 isolate evaluates every statically imported route (o-o: lazy routes cut a cold `/rpc` from 0.6-0.7 s
 CPU to 0.2-0.3 s); Workers `fetch` ignores a socket `lookup` and sockets refuse pinned IPs (SSRF
-checks per request, mail connects by name); Node-only modules need build-time swaps
+checks per request, mail connects by name; the per-request check still resolves the host through
+`node:dns` and refuses unless every address is public, then `redirect: 'manual'` re-checks each hop:
+`$OO/platform/cloudflare/shims/public-http-transport.ts`. Skipping the DNS step is not o-o parity:
+eat's first port did, and was reversed; verify any "as o-o does" claim in o-o's code before
+accepting it); Node-only modules need build-time swaps
 (`$OO/platform/cloudflare/worker-module-swaps.ts`).
 
 ### 2. Server
