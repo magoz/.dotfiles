@@ -4,10 +4,10 @@ import qs.Commons
 import qs.Ui
 
 // Omarchy's weather pill (omarchy.weather) with the temperature beside the
-// icon, and sunrise, sunset and daylight under the popup's forecast. Mounts
+// icon, and sunrise, sunset and daylight under the popup's stats. Mounts
 // Omarchy's own panel, so fetching, the popup and the clicks stay Omarchy's;
-// this copy of its BarWidget.qml adds the label and appends the sun row to the
-// popup's column once it is built (see sunRow below).
+// this copy of its BarWidget.qml adds the label and the sun row (see sunRow
+// below).
 BarWidget {
   id: root
   moduleName: "weather"
@@ -143,32 +143,41 @@ BarWidget {
     }
   }
 
-  // ---- The row goes at the end of the popup's own column. Omarchy builds the
-  //      popup's content on first open, and may rebuild it, so the row is
-  //      re-added whenever the popup opens without it. Found by shape, not
-  //      by name (Omarchy's ids aren't reachable from here): the panel's
-  //      window holds the loaded content, a Flickable, whose content item
-  //      holds the column. If Omarchy reshapes the popup this finds nothing
-  //      and the popup simply shows no sun row.
+  // ---- The sun row goes under Omarchy's FEELS / WIND / HUMID stats, each
+  //      value in the column of the stat above it. Omarchy builds the popup's
+  //      content on first open, and may rebuild it, so the row is re-added
+  //      whenever the popup opens without it. Omarchy's ids aren't reachable
+  //      from here, so the stats row is found by its "Feels" label; if Omarchy
+  //      reshapes the popup this finds nothing and there is simply no sun row.
   property Item sunRowItem: null
 
-  function popupColumn() {
+  function findText(item, text, depth) {
+    if (!item || depth > 12) return null
+    if (item.text === text && item.parent) return item
+    var children = item.children || []
+    for (var i = 0; i < children.length; i++) {
+      var found = findText(children[i], text, depth + 1)
+      if (found) return found
+    }
+    return null
+  }
+
+  function statsRow() {
     if (!panel || !panel.data) return null
     for (var i = 0; i < panel.data.length; i++) {
       var content = panel.data[i] ? panel.data[i].loadedContent : null
-      if (!content) continue
-      for (var j = 0; j < content.children.length; j++) {
-        var flick = content.children[j]
-        if (flick && flick.contentItem && flick.contentItem.children.length > 0) return flick.contentItem.children[0]
-      }
+      var label = content ? findText(content, I18n.t("weather.feels"), 0) : null
+      // label › its stat column › the stats row, which has a column per stat.
+      var row = label && label.parent ? label.parent.parent : null
+      if (row && row.parent && row.children.length >= 3) return row
     }
     return null
   }
 
   function addSunRow() {
-    var column = popupColumn()
-    if (!column || (sunRowItem && sunRowItem.parent === column)) return
-    sunRowItem = sunRowComponent.createObject(column)
+    var stats = statsRow()
+    if (!stats || (sunRowItem && sunRowItem.parent === stats.parent)) return
+    sunRowItem = sunRowComponent.createObject(stats.parent, { stats: stats })
   }
 
   onOpenedChanged: {
@@ -188,62 +197,43 @@ BarWidget {
   Component {
     id: sunRowComponent
 
-    Column {
-      visible: !!root.sun
-      width: parent ? parent.width : 0
-      spacing: Style.space(14)
+    Item {
+      id: sunRow
+      property Item stats: null
+      visible: !!root.sun && !!stats && stats.visible
+      width: stats ? stats.width : 0
+      height: visible ? sunStat.implicitHeight : 0
 
-      Rectangle {
-        width: parent.width
-        height: Style.spacing.hairline
-        color: root.bar ? root.bar.foreground : "white"
-        opacity: 0.12
-      }
+      Repeater {
+        model: root.sun ? [
+          { label: "SUNRISE", value: root.sun.sunrise },
+          { label: "SUNSET", value: root.sun.sunset },
+          { label: "DAYLIGHT", value: root.sun.daylight }
+        ] : []
 
-      Row {
-        anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Style.space(36)
+        Column {
+          id: sunStat
+          required property var modelData
+          required property int index
+          // Under the stat above: same left edge, same label and value styles.
+          x: sunRow.stats && sunRow.stats.children[index] ? sunRow.stats.children[index].x : 0
+          spacing: Style.space(5)
 
-        Repeater {
-          model: root.sun ? [
-            { icon: "󰖜", label: "SUNRISE", value: root.sun.sunrise },
-            { icon: "󰖛", label: "SUNSET", value: root.sun.sunset },
-            { icon: "󰖨", label: "DAYLIGHT", value: root.sun.daylight }
-          ] : []
+          Text {
+            textFormat: Text.PlainText
+            text: sunStat.modelData.label
+            color: root.bar ? Qt.darker(root.bar.foreground, 1.5) : "grey"
+            font.family: root.bar ? root.bar.fontFamily : Style.font.family
+            font.pixelSize: Style.font.bodySmall
+            font.letterSpacing: 1
+          }
 
-          Row {
-            required property var modelData
-            spacing: Style.space(10)
-
-            Text {
-              anchors.verticalCenter: parent.verticalCenter
-              textFormat: Text.PlainText
-              text: modelData.icon
-              color: root.bar ? root.bar.foreground : "white"
-              font.family: root.bar ? root.bar.fontFamily : Style.font.family
-              font.pixelSize: Style.font.title
-            }
-
-            Column {
-              spacing: Style.space(2)
-
-              Text {
-                textFormat: Text.PlainText
-                text: modelData.label
-                color: root.bar ? Qt.darker(root.bar.foreground, 1.5) : "grey"
-                font.family: root.bar ? root.bar.fontFamily : Style.font.family
-                font.pixelSize: Style.font.bodySmall
-                font.letterSpacing: 1
-              }
-
-              Text {
-                textFormat: Text.PlainText
-                text: modelData.value
-                color: root.bar ? root.bar.foreground : "white"
-                font.family: root.bar ? root.bar.fontFamily : Style.font.family
-                font.pixelSize: Style.font.title
-              }
-            }
+          Text {
+            textFormat: Text.PlainText
+            text: sunStat.modelData.value
+            color: root.bar ? root.bar.foreground : "white"
+            font.family: root.bar ? root.bar.fontFamily : Style.font.family
+            font.pixelSize: Style.font.title
           }
         }
       }
