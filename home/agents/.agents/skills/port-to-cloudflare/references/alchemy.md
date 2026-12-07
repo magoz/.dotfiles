@@ -44,6 +44,10 @@ first (o-o ADR 0072). Reference: `$OO/platform/cloudflare/stack.ts`, `$OO/alchem
 - `APP_ORIGIN`: `Cloudflare.Worker.URL` (the custom domain on production, `workers.dev` elsewhere);
   under Portless the Portless URL.
 
+Under `alchemy dev` `.env.local` wins over the shell, so a local proof against a stub sends the
+real keys to it (prata P10/P12 needed a key-swapping proxy): prove against stubs with the e2e
+stage (`alchemy dev --stage e2e`, shell values only), never `pnpm dev`'s.
+
 ## Stages
 
 - `production`: from `main` only, by CI (`cf:deploy` refuses anything but a clean `main` at
