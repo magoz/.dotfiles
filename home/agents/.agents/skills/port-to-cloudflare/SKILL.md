@@ -60,8 +60,9 @@ lessons in o-o ADR 0071 and `$OO/plans/ci-deploy-setup.md`. ADRs hold no run log
   file before it exists fails, and so does one naming a path only an ignored build dir (`dist/`,
   `.proof/`) holds. Write future files as plain words, or add them to the allowlist with the PR that
   creates them.
-- Workflow files: the owner's `gh` token lacks the `workflow` scope, so a push that changes
-  `.github/workflows/*` goes over SSH (`git@github.com:<owner>/<repo>.git`), never HTTPS.
+- Workflow files: the box's `gh` login has the `workflow` scope since 2026-12-07, so PRs changing
+  `.github/workflows/*` merge normally; a login without it pushes them over SSH
+  (`git@github.com:<owner>/<repo>.git`).
 - Secrets: never print `.env*`, connection strings or keys; check presence with
   `grep -c '^KEY=' .env.local`. `provision factory`, `op`, Cloudflare tokens and DNS are the owner's
   (the `provision` skill's table). Give the owner the exact command and wait.
@@ -119,7 +120,8 @@ disables the cache (`name text NOT NULL DEFAULT ''`, as o-o); SQLSTATE walkers m
 `Cause`s, not only `.cause`; Neon computes that scale to zero need a connect timeout ≥ 10 s.
 
 Prerequisites to list in the plan: `effect` ≥ 4.2.0 (`effect/ui` ships in it), Drizzle with its own
-Postgres driver (o-o ADR 0043; 1.0.0-rc.6+), Alchemy 2.0.0-beta.88+ (state store v9), Node 24.
+Postgres driver (o-o ADR 0043; 1.0.0-rc.6+), Alchemy 2.0.0-beta.88+ (state store v9), Node
+`>=24.16 <25` in `engines` (o-o #792; `references/ci.md`).
 
 Exit: plan merged on the track; every decision answered or listed open; inventory complete.
 
@@ -326,28 +328,33 @@ Exit: every tier green locally and as CI will run it; no `vi.mock`; durations re
 Traps: Docker bridges appearing abort Chromium requests (`net::ERR_NETWORK_CHANGED`): keep test
 Postgres off bridges; a stand-in looser than the platform (DO storage's 100-parameter limit, a dead
 isolate) proves nothing: prove platform behaviour in workerd (review category `platform-stand-in`);
-`alchemy dev` leaks sandbox containers on kill (o-o ADR 0061 consequences).
+`alchemy dev` leaks sandbox containers on kill (o-o ADR 0061 consequences); a flake is never fixed
+by a wider timeout or a retry (`references/ci.md`, flake rules).
 
 ### 5. CI
 
 Port o-o's workflows, adapted (`references/ci.md`): `verify.yml` with required aggregates `static`,
 `test`, `e2e` (non-draft PRs into `main`, pushes to `main`, manual runs), `deploy-production` after
 them, gated by `vars.DEPLOY_PRODUCTION`, in the `production` Environment; the box opt-in
-(`runner=box` / `vars.RUNNER == 'box'`, never for `main` pushes or the deploy); `fast.yml` on PR
-pushes while `RUNNER` is `box`; the merge gate on `gate/pr-<N>`; flaky quarantine; ruleset.
+(`runner=box` / `vars.RUNNER == 'box'`, `main` pushes included; never the deploy or write-token
+jobs), sized for two concurrent full runs; `fast.yml` on PR pushes while `RUNNER` is `box`; the
+merge gate on `gate/pr-<N>`; flaky quarantine; ruleset; the pre-push hook, listing imports, the e2e
+server started beside the listing, and the flake rules (no wider timeouts or retries).
 
 Exit: a PR's `verify` run green on GitHub-hosted runners; the `main` ruleset requires
 `static`, `test`, `e2e` and the `review` status (set at move day by `provision factory --only
 github` if not before); `deploy-production` present, off; one manual `runner=box` run green if the
 repo joins the box.
 
-Owner: join the box (shared `ci` user across repos, one full run at a time across all), Actions
-minutes budget, required checks.
+Owner: join the box (shared `ci` user across repos, two full runs at a time across all; the repo
+added to the `magoz-box-ci` GitHub App installation), Actions minutes budget, required checks.
 
 Traps: GitHub counts skipped (draft) checks as passing, so `review` is set only after a ready run
-is green; box results never gate production (`untrusted-gate`); workflow pushes need SSH;
+is green; the ruleset counts only `pull_request`-event checks (a dispatch on the PR head never
+satisfies it); the deploy never runs on or reads from the box (`untrusted-gate`);
 `deploy-production`'s `if` reads its needs' results explicitly, never an implicit `success()`
-(`references/ci.md`); a re-run keeps its run's `vars`.
+(`references/ci.md`); a re-run keeps its run's `vars`; GitHub installation tokens are ~520-char
+JWTs, so no length or format checks on them.
 
 ### 6. Move day
 

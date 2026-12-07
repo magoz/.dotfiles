@@ -25,7 +25,8 @@ its own PRs in December 2026: a second precedent (`/home/magoz/dev/repos/.review
   `static` saves the installed tree on `main` pushes.
 - Concurrency: per PR ref (cancel superseded), per `main` SHA and per manual run (run to the end);
   in the box layout `verify-box-<PR ref>` (superseded runs cancelled) and `verify-box-<run id>` per
-  manual run, as o-o since the two-run trial; the minter, not GitHub, admits one full run at a time.
+  manual run, as o-o since the two-run trial; the minter, not GitHub, admits two full runs and one
+  light run at a time across repos.
 - `deploy-production`: `needs: [static, test, e2e]` with an `if` that reads each need's result
   explicitly (o-o #748, `$OO/.github/workflows/verify.yml`):
 
@@ -55,12 +56,13 @@ its own PRs in December 2026: a second precedent (`/home/magoz/dev/repos/.review
   dropped): never on a repository whose ruleset differs from the factory's (o-o: not strict, plus
   `review`); replace a secret alone with `gh secret set` (`alchemy.md`, "CI's API token").
 
-- Box jobs on `main` pushes (owner decision 2026-12-07: all test CI on the box): their Actions
-  runtime tokens are scoped to `refs/heads/main`, and anything on the box (shared `ci` uid,
+- Box jobs on `main` pushes (owner decision 2026-12-07, o-o #779: all test CI on the box): their
+  Actions runtime tokens are scoped to `refs/heads/main`, and anything on the box (shared `ci` uid,
   Docker) could plant entries in `main`'s GitHub cache under computable keys. So
-  `deploy-production` restores no GitHub cache at all (fresh `pnpm install --frozen-lockfile`);
-  it reads nothing a box-held token could write (prata PR #30 review; o-o #779 and geoplan-neo #52
-  had the same gap).
+  `deploy-production` and any job holding a write token (o-o's `test-history-issues`,
+  `issues: write`) run on `ubuntu-latest` always, restore no GitHub cache at all (fresh
+  `pnpm install --frozen-lockfile`, setup-node's package-manager cache off too) and read nothing a
+  box-held token could write (prata PR #30 review; o-o #779 and geoplan-neo #52 had the same gap).
 
 ## The `main` ruleset and review status
 
@@ -70,6 +72,10 @@ its own PRs in December 2026: a second precedent (`/home/magoz/dev/repos/.review
   and that commit's three checks show success (skipped draft checks count as passing on GitHub):
   `gh api repos/<owner>/<repo>/statuses/<sha> -f state=success -f context=review -f
   description='<reviewers>: passed'`. A new push needs the delta reviewed and the status again.
+- The ruleset counts only checks from `pull_request`-event runs: a `workflow_dispatch` run on the PR
+  head (e.g. `-f runner=box`) never satisfies it. For a box PR run set `vars.RUNNER=box` and push.
+- A PR run `pending` with 0 jobs for > 10 min is a stuck concurrency group: close the PR and open a
+  new one on the same head.
 
 ## The box (self-hosted, opt-in)
 
@@ -77,19 +83,26 @@ The owner's machine runs ephemeral, isolated runners (labels `self-hosted`, `box
 `box-light`), configured outside the repo (`/home/magoz/dev/repos/.review/box-ci-runner.md`, the
 `infra` skill). Rules (o-o ADR 0076):
 
-- One expression decides the layout: `box` when a manual run's `runner` is `box` or, for a PR,
-  `vars.RUNNER == 'box'`; anything else (typos included) is `github`. A push to `main` is always
-  `github`: the deploy's gates never run on the box or read its caches (review category
-  `untrusted-gate`). `runs-on`, matrices and `if` repeat the expression (they cannot read `env`);
-  steps read `env.CI_LAYOUT`.
+- One expression decides the layout: `box` when a manual run's `runner` is `box` or, for a PR or a
+  push to `main`, `vars.RUNNER == 'box'` (o-o #779; before it `main` pushes were always `github`);
+  anything else (typos included) is `github`. `runs-on`, matrices and `if` repeat the expression
+  (they cannot read `env`); steps read `env.CI_LAYOUT`. Jobs holding production or write secrets
+  never take it (above).
 - The box layout: five big jobs starting together instead of GitHub's 17 small ones; worker counts
   are single matrix values, retuned after hardware changes. The required names still report.
-- One full run at a time across every repo the box serves (`verify-box` per repo; the machine's
-  minter admits one full and one light run across repos). Unset `RUNNER` before draining the box,
-  or runs wait until they time out.
+- Two full runs at a time across every repo the box serves (`verify-box` per repo; the machine's
+  minter admits two full and one light run across repos). Size workers for two concurrent runs:
+  CPU pressure (`/proc/pressure/cpu` `some avg300`) stays under 25% (o-o #780: unit 6 → 4, e2e 5/4
+  → 4/3 after 53%; geoplan-neo #53). Unset `RUNNER` before draining the box, or runs wait until
+  they time out.
+- The minter mints runner tokens through the GitHub App `magoz-box-ci` (own API budget): a repo
+  joining the box must be added to the App's installation (owner). Installation tokens are now
+  ~520-char JWTs (`ghs_<app>_<jwt>`): never validate them with a fixed length or a
+  `ghs_[A-Za-z0-9]{36}`-style pattern, nor store them in fixed-width fields.
 - The box keeps caches (git mirror as alternates, `node_modules` snapshots, browsers, Vitest
   transforms keyed by lockfile, configs, Node and checkout path); jobs can poison what later jobs
-  read, so box results gate merges with the review, never production.
+  read: a poisoned cache can make a check pass, never change what ships, because the deploy builds
+  on GitHub's runner from the commit and reads nothing of the box's.
 - `ci-isolation.yml` (manual) proves a job cannot reach private addresses or write shared trees;
   rerun after any runner change.
 - A failure seen only on the box is checked on `ubuntu-latest` before it is called a bug.
@@ -97,7 +110,7 @@ The owner's machine runs ephemeral, isolated runners (labels `self-hosted`, `box
 ## The merge gate (the track's) and the fast tier
 
 - Gate (`/home/magoz/dev/repos/.review/tm.sh`): one gate at a time; push the exact merge of tip and
-  PR head to `gate/pr-<N>` over SSH (the `gh` token lacks `workflow` scope), dispatch
+  PR head to `gate/pr-<N>` over SSH (older `gh` logins lacked `workflow` scope), dispatch
   `gh workflow run verify.yml --ref gate/pr-<N> -f runner=box`, find the run by its head SHA (never
   "the newest"), run `format:check` + `check:static` locally as an early fail, `gh run watch` with a
   timeout, merge only on `static`, `test`, `e2e` success and an unmoved tip, then check the track's
@@ -118,6 +131,33 @@ name (`testNamePattern`, `grepInvert`), fail-open; quarantined tests still run i
 fail the required aggregates if they fail every attempt; one issue per quarantined test; a `main`
 push applies no list.
 
+## Pre-push hook, Node pin, e2e start, flake rules (o-o, 2026-12-07)
+
+Read the o-o PR before porting (`git -C "$OO" show <sha>` beats `gh` on the shared API quota).
+
+- Pre-push hook (o-o #787, `$OO/hooks/pre-push`, `$OO/cli/pre-push/`): `core.hooksPath=hooks` set
+  by `package.json` `prepare` (`… install || true`: never fails an install); runs `format:check`,
+  `check:static`, models drift (if the repo has models), the changed-unit tests and the tests that
+  list files; ~1 min warm. It drops every `GIT_*` variable first (a linked worktree's hook gets
+  `GIT_DIR`, and tests making temp repos wrote into the real shared `.git/config`), and the vitest
+  configs drop them too (`dropHookGitVariables`); skips `refs/heads/gate/*`; an
+  `<APP>_SKIP_PRE_PUSH=1` env skips it in an emergency.
+- Listing imports (o-o #791, `$OO/platform/vite/listing-imports.ts`): a test that lists files (e.g.
+  every `cli/*/main.ts`) imports its listing, so changed-import selection sees a new file; no `**`.
+- e2e start (o-o #790, `$OO/cli/e2e-run/`): start the e2e server while the runs are listed, side by
+  side; stop it if nothing is selected; a failed listing counts as selected.
+- Node ≥ 24.16 < 25 (o-o #792): `engines` range, `.nvmrc`, the setup action feeds setup-node the
+  range and a guard step fails a Node outside it; only if the repo needs it or shares o-o's setup.
+- Flake rules (o-o #785/#788/#792/#796/#798): no wider timeouts or retries to fix a flake; assert
+  wall-clock time only when time is the point, relative to the configured deadline, else wait for
+  the state (the suite's timeout is the only bound); event-driven "quiet" waits, not 1 ms polling;
+  per-turn bounds tied to the deadline; correctness tests without deadlines, stopped by the test's
+  abort signal; RPC/integration files share a worker's module cache with a warm-up in setup, so the
+  first test pays no module loading; slow tests get cheaper (profile), not longer timeouts. Prove a
+  fixed test still catches its bug by injecting it.
+- Load tests on the box: short windows, `setsid` process groups stopped by recorded IDs, never
+  while box CI is merging.
+
 ## Porting checklist
 
 1. Copy the shapes, rename everything o-o-specific (`o-o/production/output`, project names, Workers,
@@ -129,6 +169,15 @@ push applies no list.
 4. Box opt-in, `fast.yml`, gate and quarantine after, each its own reviewed PR, workflow pushes
    over SSH; prove the box path with one manual `runner=box` run.
 5. `package.json` `provision.factory.github.requiredChecks` names the aggregates.
+6. Joining the box: repo added to the `magoz-box-ci` App installation (owner); box worker counts
+   sized for two concurrent full runs (CPU pressure < 25%); `main` pushes follow `RUNNER`, deploy
+   and write-token jobs on `ubuntu-latest` with no GitHub cache restore.
+7. Pre-push hook with `GIT_*` dropped (hook and vitest configs), `gate/*` skipped, skip env;
+   listing imports for tests that list files.
+8. e2e server starts beside the listing; Node `engines` range + `.nvmrc` + setup guard.
+9. Flaky tests fixed by the flake rules above, never by wider timeouts or retries.
+10. Box PR runs come from `pull_request` events (`vars.RUNNER`), not dispatches; a run pending
+    with 0 jobs past 10 min → recreate the PR.
 
 Traps: a PR whose base moved into a conflict runs no `pull_request` workflow at all (no check
 appears; a watch on its checks never ends): check `mergeable` and merge the base in first (prata
