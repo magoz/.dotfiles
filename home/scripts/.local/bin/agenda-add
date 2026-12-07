@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Add or replace calendars in agenda's ~/.config/agenda/calendars.json (the bar
+# clock's calendar panel on Omarchy), asking for each one's secret iCal link.
+#
+#   agenda-add [--host HOST] NAME...    e.g. agenda-add --host desk Personal Work
+#
+# Links are read without echo (they are secrets: anyone with one can read the
+# calendar) and only ever written to the calendars file, mode 600, on HOST over
+# ssh (or here without --host). Existing calendars keep their color; a name
+# already in the file is replaced. Then it runs `agenda sync` there and prints
+# what each calendar returned.
+set -euo pipefail
+
+usage() {
+  sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+  exit "${1:-0}"
+}
+
+host=""
+names=()
+while (($#)); do
+  case $1 in
+    -h | --help) usage ;;
+    --host) host=${2:?--host needs a host}; shift 2 ;;
+    -*) printf 'agenda-add: unknown option %s\n' "$1" >&2; usage 2 ;;
+    *) names+=("$1"); shift ;;
+  esac
+done
+((${#names[@]})) || usage 2
+command -v jq >/dev/null || { echo "agenda-add: jq is required" >&2; exit 1; }
+
+# Runs a command here or on the host, with stdin passed through.
+there() {
+  # shellcheck disable=SC2029 # the command is meant to expand there
+  if [[ -n $host ]]; then ssh "$host" "$1"; else bash -c "$1"; fi
+}
+
+# shellcheck disable=SC2088 # expands on the host
+file='~/.config/agenda/calendars.json'
+current=$(there "cat $file 2>/dev/null || true")
+[[ -n $current ]] || current='{"calendars": []}'
+jq -e '.calendars | type == "array"' <<<"$current" >/dev/null ||
+  { echo "agenda-add: the calendars file on ${host:-this machine} isn't valid; fix it first" >&2; exit 1; }
+
+cat <<'EOF'
+For each calendar: Google Calendar › Settings › the calendar › Integrate calendar ›
+"Secret address in iCal format" › copy, then paste here (it won't show) and press Enter.
+Press Enter on an empty line to skip a calendar.
+
+EOF
+
+added=0
+for name in "${names[@]}"; do
+  read -rsp "$name: secret iCal link: " url
+  echo
+  url=${url//[[:space:]]/}
+  if [[ -z $url ]]; then
+    echo "  skipped"
+    continue
+  fi
+  if [[ ! $url =~ ^https:// ]]; then
+    echo "  not an https link; skipped" >&2
+    continue
+  fi
+  [[ $url =~ /private-[0-9a-f]+/basic\.ics$ ]] ||
+    echo "  note: not a Google *secret* address (…/private-…/basic.ics); it only works if the calendar is public"
+
+  # A main calendar's id is its account's address, which opens its events; any
+  # other calendar needs the account named.
+  raw=$(sed -nE 's#^https://calendar\.google\.com/calendar/ical/([^/]+)/.*#\1#p' <<<"$url")
+  id=$(printf '%b' "${raw//%/\\x}")
+  account=""
+  if [[ -n $id && $id != *.calendar.google.com && $id == *@* ]]; then
+    echo "  calendar of $id"
+  else
+    read -rp "  Google account it belongs to (Enter to skip): " account
+    account=${account//[[:space:]]/}
+  fi
+
+  current=$(NAME=$name URL=$url ACCOUNT=$account jq --indent 2 '
+    ["#7aa2f7", "#ff9e64", "#bb9af7", "#9ece6a", "#e0af68", "#f7768e", "#7dcfff"] as $palette
+    | (.calendars | map(select(.name == env.NAME)) | .[0].color) as $kept
+    | ([.calendars[].color] - [$kept]) as $used
+    | ($kept // ([$palette[] | select(. as $c | $used | index($c) | not)] | .[0]) // $palette[0]) as $color
+    | {name: env.NAME, url: env.URL, color: $color}
+      + (if env.ACCOUNT != "" then {account: env.ACCOUNT} else {} end) as $entry
+    | if any(.calendars[]; .name == env.NAME)
+      then .calendars |= map(if .name == env.NAME then $entry else . end)
+      else .calendars += [$entry] end' <<<"$current")
+  added=$((added + 1))
+done
+
+if ((added == 0)); then
+  echo "Nothing to save."
+  exit 0
+fi
+
+there "umask 077; mkdir -p ~/.config/agenda && chmod 700 ~/.config/agenda && cat > $file.new && mv $file.new $file" <<<"$current"
+echo
+echo "Saved $added calendar(s) on ${host:-this machine}. Syncing:"
+# shellcheck disable=SC2088
+there '~/.local/bin/agenda sync' || true
