@@ -55,6 +55,13 @@ its own PRs in December 2026: a second precedent (`/home/magoz/dev/repos/.review
   dropped): never on a repository whose ruleset differs from the factory's (o-o: not strict, plus
   `review`); replace a secret alone with `gh secret set` (`alchemy.md`, "CI's API token").
 
+- Box jobs on `main` pushes (owner decision 2026-12-07: all test CI on the box): their Actions
+  runtime tokens are scoped to `refs/heads/main`, and anything on the box (shared `ci` uid,
+  Docker) could plant entries in `main`'s GitHub cache under computable keys. So
+  `deploy-production` restores no GitHub cache at all (fresh `pnpm install --frozen-lockfile`);
+  it reads nothing a box-held token could write (prata PR #30 review; o-o #779 and geoplan-neo #52
+  had the same gap).
+
 ## The `main` ruleset and review status
 
 - Squash merges via PR only, no bypass; required checks `static`, `test`, `e2e` plus the `review`
