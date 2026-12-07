@@ -86,6 +86,9 @@ o.bind("SUPER + SHIFT + K", "Leader menu", "wlr-which-key")
 hl.unbind("SUPER + SHIFT + C")
 o.bind("SUPER + SHIFT + C", "Calendar", { webapp = "https://calendar.google.com/" })
 
+-- Obsidian is not installed (omarchy/install drops it).
+hl.unbind("SUPER + SHIFT + O")
+
 -- The bar clock is the agenda module (bar/modules/agenda.qml), not omarchy.clock.
 hl.unbind("SUPER + CTRL + ALT + D")
 o.bind("SUPER + CTRL + ALT + D", "Calendar", "omarchy-shell agenda toggle")

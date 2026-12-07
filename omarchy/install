@@ -23,8 +23,18 @@ omarchy pkg add stow zsh zsh-autosuggestions zsh-syntax-highlighting
 # Google Chrome instead of Omarchy's default Chromium (Omarchy installs and themes it).
 command -v google-chrome-stable >/dev/null || omarchy install browser chrome
 omarchy default browser chrome
-# Omarchy preinstalls apps I don't use.
-omarchy pkg drop obsidian
+# Ghostty instead of Omarchy's default foot.
+omarchy default terminal ghostty
+# Apps Omarchy preinstalls that I don't use (Chrome, Ghostty and Hex replace the browsers,
+# foot and voxtype), and their launchers.
+omarchy pkg drop firefox chromium foot voxtype-bin obsidian
+for app in HEY ChatGPT Basecamp Spotify Netflix; do
+  [[ ! -f $HOME/.local/share/applications/$app.desktop ]] ||
+    OMARCHY_REMOVE_NOTIFY=false omarchy webapp remove "$app"
+done
+for launcher in foot Herdr "Activity Monitor"; do
+  rm -f "$HOME/.local/share/applications/$launcher.desktop"
+done
 
 # Linux UI text defaults larger than macOS; 11px suits the LG at 2560×1440 (GTK apps, Chrome UI and pages, shell).
 omarchy display text size 11 >/dev/null
@@ -60,6 +70,9 @@ done
 mkdir -p "$HOME/.config" "$HOME/.local/bin" "$HOME/.local/share"
 stow --dir "$HOME_PACKAGES" --target "$HOME" --restow "${folded[@]}"
 stow --dir "$HOME_PACKAGES" --target "$HOME" --no-folding --restow "${merged[@]}"
+
+# mailto: links compose in Gmail (gmail-mailto), not Omarchy's HEY web app.
+xdg-mime default gmail-mailto.desktop x-scheme-handler/mailto
 
 # LG UltraFine brightness (USB HID, no DDC/CI) for the brightness keys: lgbright from
 # zhengnanli's tiled-display gist, pinned to the tested revision and checksum, plus a

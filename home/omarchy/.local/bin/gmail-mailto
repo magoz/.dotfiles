@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# mailto: handler (gmail-mailto.desktop): opens Gmail's compose in the default browser with
+# the link's recipient, subject and body. Without a link, opens the inbox.
+set -euo pipefail
+
+url=${1:-}
+if [[ ${url,,} == mailto:* ]]; then
+  encoded=$(jq -rn --arg v "$url" '$v | @uri')
+  exec omarchy-launch-browser "https://mail.google.com/mail/?extsrc=mailto&url=$encoded"
+fi
+exec omarchy-launch-browser "https://mail.google.com/mail/"

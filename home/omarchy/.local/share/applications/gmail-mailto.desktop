@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Gmail
+Comment=Compose mailto: links in Gmail
+Exec=gmail-mailto %u
+MimeType=x-scheme-handler/mailto;
+NoDisplay=true
+Terminal=false
