@@ -23,6 +23,8 @@ omarchy pkg add stow zsh zsh-autosuggestions zsh-syntax-highlighting
 # Google Chrome instead of Omarchy's default Chromium (Omarchy installs and themes it).
 command -v google-chrome-stable >/dev/null || omarchy install browser chrome
 omarchy default browser chrome
+# Omarchy preinstalls apps I don't use.
+omarchy pkg drop obsidian
 
 # Linux UI text defaults larger than macOS; 11px suits the LG at 2560×1440 (GTK apps, Chrome UI and pages, shell).
 omarchy display text size 11 >/dev/null
