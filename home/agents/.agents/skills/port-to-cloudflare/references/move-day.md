@@ -203,6 +203,31 @@ counts, and walk it with the owner. **O** = the owner does it (credentials, dash
 
 Leave Vercel paused, not deleted, for the rollback window (two weeks in o-o's plan).
 
+### Lessons from prata's move day (2026-12-07, zero downtime, new hostname)
+
+- CI token proof: a deploy that says `Plan: no changes` proves nothing. Local state from an
+  earlier run (prata: the owner's first try fell back to `credentials from profile 'default'`)
+  already held the Worker. Check the log says `using environment variables`, and if state exists,
+  destroy and recreate with the token alone.
+- The factory's account id lives at `op://provision-<factory>/provision/cloudflare/account_id`
+  (`cloudflare.account_id`), not under `deploy`; confirm it equals the app's account by comparison
+  (`[ "$(op read …)" = <id> ] && echo match`) before `DEPLOY_PRODUCTION`. An expired `op` session
+  reads as a mismatch: re-sign in first.
+- `provision factory --only github --on-existing reuse` creates a strict `main` ruleset
+  (PR, required checks up to date): the trigger PR then needs `main` merged in (locally, pushed
+  over SSH when workflows differ) before it can merge.
+- A required test that flakes on the deploying push skips the deploy, and a re-run keeps the old
+  variables: fix flakes before the trigger PR (prata's was a real cross-account race).
+- Restore point without `neonctl`: note `clock_timestamp()` on the production branch right before
+  merging the trigger (Neon's history restores to it).
+- Smoke the exact custom domain: the deploy job refuses a state `web` other than
+  `https://<domain>` (one trailing slash stripped), so a dropped domain never smoke-tests
+  workers.dev.
+- First deploy proof to read in the job log: every `actions/cache` step `skipped`, registry
+  install, `Plan: 2 to create`, custom domain reconciled, smoke ok; then DoH on two resolvers.
+- Agent-side checks on the new origin with the owner's OTP mail (Gmail): read the code by the
+  message's Date after the send, never the newest by query alone (`newer_than` is coarse).
+
 ## Rollback
 
 | Problem                                   | Action                                                                                          |
