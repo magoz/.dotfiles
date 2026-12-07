@@ -222,6 +222,17 @@ Back to Vercel (the expensive path; decide it early, not after users wrote data)
 
 ## Traps (o-o)
 
+- GitHub Environment names are case-insensitive: Vercel's `Production` IS the `production`
+  Environment that holds the deploy secrets. Never delete it; delete only `Preview` and the
+  Vercel-era secrets/variables inside `production` (prata P16 review).
+- A move to a NEW hostname with additive migrations (prata) needs no outage: merge the track,
+  deploy the new origin while Vercel still serves the old one, check it, then pause Vercel and
+  rotate Resend (rotating earlier breaks the old app's sign-in mail). Back to Vercel then also
+  detaches the new domain so two apps never write one database.
+- Blank dev values: a checkout without its 1Password dev item must still serve (`new Resend('')`
+  throws and broke every route in prata P16): services tolerate blank keys under `alchemy dev`
+  and fail only the feature; deploys keep refusing blanks.
+
 - Cloudflare refuses the custom domain while the apex holds another record: the CNAME goes first,
   so plan the outage window; a maintenance page on Vercel goes with it. Deleting it early widens
   the DNS negative-cache window (up to 30 min).
