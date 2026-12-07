@@ -50,6 +50,15 @@ counts, and walk it with the owner. **O** = the owner does it (credentials, dash
    conflict-free. Repeat for any later `main` commit.
 10. **O** The soak stage was used for real for a while and the owner signed off; tell users of the
     expected downtime and sign-outs.
+    Agent-run soak checks that found things in prata (2026-12-07): a second invited user on the
+    real infra (cross-user isolation: other user's URLs, export, owner-only pages; invite email);
+    imports at the archive limit built from the owner's own export with fresh ids (sequential ids
+    compress best: the worst case under the gzipped upload limit), watching CPU/wall in Workers
+    observability (`o11y_telemetry_query`, events lag a few minutes); page RPCs timed for the heavy
+    user vs the owner; after-response durations from the app's own log line. Clean up in-app
+    (delete all data); the leftover user row is an owner step at cleanup. Ask the owner explicitly
+    for each iPhone check by name (prata missed interruption/resume and moved it to move day,
+    better while the old host still serves).
 11. **A** Check no Vercel-only reader is left on the track (`rg -n "VERCEL_|@vercel/"`), and
     `vercel.json` has `"git": { "deploymentEnabled": false }` (so the merge builds nothing).
 

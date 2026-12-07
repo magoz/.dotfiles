@@ -59,6 +59,14 @@ stage (`alchemy dev --stage e2e`, shell values only), never `pnpm dev`'s.
 - Destroy: `pnpm exec alchemy destroy --stage <s>` from a checkout whose Alchemy reads that state
   (store v9 needs beta.88+; a stage deployed with local state moves once with `cf:state-copy`,
   `$OO/cli/cloudflare-state-copy/`: physical names carry an instance id kept only in state).
+  A destroy builds only providers, state and secret providers, never the stack program
+  (`buildWithoutProgram`, beta.88), so it needs no stage values, only Cloudflare credentials.
+- Web Worker `limits: { cpuMs: 300_000 }` (Workers Paid; prata #31): Cloudflare's default is 30 s
+  CPU, Vercel allowed 300 s. A whole-history projection grows with the learner's history (prata
+  soak: 864 imported conversations → 10.4 s CPU on one RPC); billed only when used.
+- `cf:deploy` refuses, for every stage, a database URL that names another host than its hostname:
+  `host`/`hostaddr`/`options` in the query, several hosts (`,` after the last `@`, also `%2C`), a
+  malformed percent escape. A soak check that compares hostnames is only proof without these.
 
 ## State store bootstrap (owner, once per account)
 
