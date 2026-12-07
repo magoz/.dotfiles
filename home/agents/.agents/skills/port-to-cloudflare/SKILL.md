@@ -152,6 +152,14 @@ work has 30 s after the response on Workers (`waitUntil`); anything longer needs
   tool ignores `node_modules`; recopy after a reinstall that wipes it). Never copy credential
   files. `pr-reviewer` has no shell: hand it the diff, a clean base tree (`git archive <base>`)
   and the plan as files there, and name the review axes (Spec, Standards, Knowledge), or it stops.
+  If a subagent dies on a provider block, retry in a fresh session with a shorter brief.
+- Stacked PRs (a large phase split into PR-a → PR-b → PR-c): `verify.yml` only runs on PRs into
+  `main` or the track, so start it by hand on upper branches. Merge the bottom one, then
+  `gh pr edit <next> --base <track>` BEFORE deleting the merged branch: deleting a PR's base
+  branch closes the PR. Squash-merging leaves the upper branch carrying the original commits:
+  rebase it onto the track (dropping them) before merging it.
+- Parallel page PRs collide on shared kit pieces and on deviation numbers: name one owner for each
+  new kit piece up front, and hand out V-number ranges per PR (or renumber at each rebase).
 
 ### 1. Platform
 
