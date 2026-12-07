@@ -143,4 +143,7 @@ sees them); TestHost records Mounts without running them (DOM behaviour needs a 
 e2e); two Commands' fibers start in no promised order (order sends explicitly). Next refetched
 dynamic pages on every navigation, so `revalidatePath` lists are narrower than a Query cache
 needs: refetch a page's queries on entry and invalidate tags wider than the old revalidations
-(prata found three gaps).
+(prata found three gaps). A Command's `invalidates` runs on every exit of a started run, interrupted
+ones included, and invalidating a watched query refetches it: a write made uninterruptible so it
+finishes after leaving the page (as Next's actions did) lands on the next page's watched queries;
+leave out tags whose queries are re-read on entry anyway (prata P12).
