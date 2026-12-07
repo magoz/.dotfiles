@@ -208,7 +208,7 @@ BarWidget {
         model: root.sun ? [
           { label: "SUNRISE", value: root.sun.sunrise },
           { label: "SUNSET", value: root.sun.sunset },
-          { label: "DAYLIGHT", value: root.sun.daylight }
+          { label: "DAY", value: root.sun.daylight }
         ] : []
 
         Column {
