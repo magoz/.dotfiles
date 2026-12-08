@@ -398,6 +398,11 @@ may print a stack trace yet reload; confirm with `opencode mcp list`. `cf:cron` 
 - Supersede the Vercel ADRs; move plan decisions into ADRs; delete the plan; refresh `AGENTS.md`
   (stack line, commands, WHERE TO LOOK), README and patterns that still say Vercel/Next.
 - Check the R2 key and AI Gateway keys rotate on a schedule (the deploy token is the factory's).
+- Proven on eat (2026-12-08, the owner moved cleanup forward to day 1): delete the project with the
+  owner's CLI login, `vercel api "/v9/projects/<prj>?teamId=<team>" -X DELETE
+  --dangerously-skip-permissions` (agent mode needs the flag), then read it back (404). Check first
+  that the Neon org isn't Vercel's integration (it would take the database). Delete GitHub's
+  `Preview` Environment only: `production` is the deploy's own (names are case-insensitive).
 
 Exit: `rg -n "vercel|next/|react" --glob '!node_modules'` shows only history; docs check passes.
 
