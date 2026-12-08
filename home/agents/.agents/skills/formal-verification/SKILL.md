@@ -115,7 +115,10 @@ repository's equivalent) covers the code you are looking at, read it first and e
 writers, steps or timings the change adds, rather than writing a new one. Keep a model in the
 repository only for a subtle protocol whose code is fairly stable, and follow the repository's
 manifest format: the covered files, a configuration that must pass and one that must fail, and the
-repository's check command.
+repository's check command. Where the repository lets a model cover a region of a file (o-o's
+`// models:begin <name>` / `// models:end <name>` markers), cover a region of a large file many
+changes touch (a database schema) when the model stands for only a part of it, and enclose every
+part it stands for: what lies outside the markers is code the model no longer watches.
 
 ## Maintain mode
 
@@ -126,7 +129,9 @@ them, for example a failing drift check on a pull request), whoever reviews the 
 1. Read the model's recorded results (its manifest); run it only if the model's own files changed
    or none are recorded (an unchanged model reproduces them).
 2. Read every change to the covered code, and look for code that moved or new writers of the same
-   state. Classify each change: no effect on what the model describes; the steps changed; the
+   state. For a covered region, also read what changed just outside its markers: code the model
+   stands for that moved out of the region, or a new part of it (a table, a column) added beside
+   it, drifts nothing until it is marked. Classify each change: no effect on what the model describes; the steps changed; the
    promise changed on purpose (cite the evidence: commit, doc, test); or the promise may be broken.
 3. Update the model from the code, before rerunning, never from what makes it pass. Keep bounds
    unless the change makes them wrong, and say when you reduce one.
