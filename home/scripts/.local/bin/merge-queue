@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# merge-queue's CLI from its checkout (magoz/merge-queue); the service runs as merge-queue.service.
+set -euo pipefail
+exec bun "${MERGE_QUEUE_CHECKOUT:-$HOME/dev/repos/ci}/src/main.ts" "$@"

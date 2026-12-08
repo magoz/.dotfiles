@@ -813,6 +813,19 @@ another merge.
    `observed-existing` GitHub evidence, may resume automatic cleanup or bypass the open-PR requirement.
    A `prepared` receipt alone never authorizes cleanup; a later explicit invocation must first verify
    and persist already-merged evidence as described above.
+   **Box's `merge-queue`.** Before the merge call, run `merge-queue queue <owner>/<repo>`. If it
+   lists the repository (o-o today), that repository merges only through it: never call GitHub's
+   merge API, never `gh pr merge`, never set `review` yourself (merge-queue sets it on the exact
+   head it tested). Instead, once every Ready/Pre-merge gate and the review passed, run
+   `merge-queue merge <owner>/<repo> <number> --head <head-sha> --review '<≤140 chars: reviewers and
+   verdict>' --watch-deploy` (add `--ci-changes-reviewed` when the review covered CI files) and follow
+   it to its exit code: 0 merged (and deployed), 1 not merged (its last line says why and what to do),
+   2 refused or service unreachable, 3 merged but not what was tested (stop, report at once), 4 merged
+   but the deploy failed or is unconfirmed (report; never re-queue a merged PR). It squash-merges with
+   the PR title, so cleanup (steps 7–8) follows only after exit 0 or 4. `merge-queue --help` explains
+   it; it is not GitHub's merge queue and runs no tests itself. A repository it doesn't list merges as
+   below.
+
 6. Confirm the repository permits squash merging. Use GitHub's immediate merge API rather than
    `gh pr merge`, because the latter may implicitly enqueue or enable auto-merge on queue-protected
    branches. When the base policy requires a Review status, set it first under that section's
