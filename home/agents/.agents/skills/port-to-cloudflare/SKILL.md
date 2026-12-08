@@ -403,6 +403,10 @@ may print a stack trace yet reload; confirm with `opencode mcp list`. `cf:cron` 
   --dangerously-skip-permissions` (agent mode needs the flag), then read it back (404). Check first
   that the Neon org isn't Vercel's integration (it would take the database). Delete GitHub's
   `Preview` Environment only: `production` is the deploy's own (names are case-insensitive).
+  Retiring a protected infra resource (a soak bucket) takes two deploys: first flip its removal
+  policy to `destroy()` (plans as no change), then drop the declaration (plans the delete). A bucket
+  update also plans its S3 token as `~` (its policy input is unresolved until apply): an in-place
+  `updateToken`, same id and value; prove with `pnpm cf:r2-keys -- --item production --dry-run`.
 
 Exit: `rg -n "vercel|next/|react" --glob '!node_modules'` shows only history; docs check passes.
 
