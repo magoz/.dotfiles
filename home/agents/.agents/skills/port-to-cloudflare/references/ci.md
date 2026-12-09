@@ -121,6 +121,38 @@ The owner's machine runs ephemeral, isolated runners (labels `self-hosted`, `box
   DB, RPC and workerd tiers; no e2e; not required; per-job queues so one fast job of each kind runs
   at a time.
 
+## The box merge queue on `main` (after move day; prata #58-#60, 2026-12-09)
+
+Once the port is live, put the repo on the box's merge queue (`magoz/merge-queue`, `merge-queue`
+CLI, loopback :8321; owned by o-o's orchestrator, who adds the repo to its config). It tests the
+PR merged with `main`'s tip on `gate/pr-<N>`, sets `review`, squash-merges with `Gate-Run: <run>`:
+one full run per merge, no "update branch" rounds, and `review` can't be skipped.
+
+- Repo side, copied from o-o: `verify.yml` dispatchable on `gate/**` with `runner=box`;
+  `gate-status.yml` + `.github/scripts/gate-status.sh` (commit statuses, not check runs: o-o
+  #846; permissions exactly `pull-requests: read, statuses: write, actions: read, contents:
+  read`, guarded by a workflow-permissions test, o-o #839); `gate-verified` (GitHub-hosted) so a
+  `main` push with a verified trailer skips the suite; `CI_GATE_ONLY=1` makes PRs run `fast.yml`
+  only. Inert until switched on.
+- Harden both scripts (prata #58 review; o-o ported it): gate-status requires exactly 2 parents,
+  `parents[1] == head`, `parents[0]` on `main` (`compare/<p0>...main` `identical|ahead`);
+  gate-verified requires the same tree AND the same first parent (checks using `HEAD^1`, e.g.
+  `check:extension-version --base HEAD^1`, depend on the parent). Accept only `workflow_dispatch`
+  gate runs.
+- Under the gate the whole run must be green: a non-required job (prata's `extension-e2e`)
+  becomes required in effect. Say so in the docs.
+- Switch-on order: save the ruleset (`gh api .../rulesets/<id> > before.json`); pin `static`,
+  `test`, `e2e` to GitHub Actions (`integration_id` 15368); prove on a scratch PR whose head has
+  `[skip ci]` (push the merge to `gate/pr-<N>`, dispatch verify + gate-status by hand: expect
+  `CLEAN`); then in one step `CI_GATE_ONLY=1`, `review` required, strict off (strict + queue =
+  every PR `BEHIND`), squash only, `require_extra_approval_for_unattributed_changes: false`
+  (factory default `true`; o-o's false). Canary: a docs-only PR merged by the queue.
+- Minter trap (`ci-runner-mint` "foreign", reported to o-o's orchestrator): a run whose first
+  listed jobs are all GitHub-hosted (a `main` push's `gate-verified`, box jobs `needs` it, so not
+  listed yet) is marked foreign and never served (prata run 48317237623 sat 2 h; a rerun keeps
+  the id). Under the gate `main` pushes skip their box jobs, so only an unverified push hits it;
+  until the minter is fixed, force-cancel such a run (it holds `main`'s concurrency group).
+
 ## Flaky quarantine (o-o ADR 0077; port when the suite is large enough to flake)
 
 Every test job uploads its report on every attempt; `pnpm ci:history` reads trusted runs (pushes
