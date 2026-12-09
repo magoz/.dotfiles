@@ -48,6 +48,17 @@ Under `alchemy dev` `.env.local` wins over the shell, so a local proof against a
 real keys to it (prata P10/P12 needed a key-swapping proxy): prove against stubs with the e2e
 stage (`alchemy dev --stage e2e`, shell values only), never `pnpm dev`'s.
 
+## Static assets served through the Worker (lesson from prata #54)
+
+- Alchemy's deploy upload (`Website.Vite`, `src/Workers/Assets.ts` `getContentType`) types files
+  from a fixed extension table; a type it lacks (e.g. `.zip`) is stored and served as
+  `application/octet-stream`. `alchemy dev`/e2e (local runtime, `mime`) give the real type, so a
+  route that checks `content-type` passes e2e and fails in production.
+- A Worker route reading a file through `env.ASSETS` should validate the bytes (e.g. a zip's
+  `PK\x03\x04`), set its own `content-type`, and treat the SPA's `index.html` fallback as missing.
+- Put such files under a Worker-first path (`/api/*`) so they are never served without the route,
+  and prove the direct path 404s in e2e.
+
 ## Stages
 
 - `production`: from `main` only, by CI (`cf:deploy` refuses anything but a clean `main` at
