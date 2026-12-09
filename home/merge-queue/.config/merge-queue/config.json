@@ -1,0 +1,11 @@
+{
+  "repos": [
+    {
+      "name": "magoz/o-o"
+    },
+    {
+      "name": "magoz/prata"
+    }
+  ],
+  "port": 8321
+}
