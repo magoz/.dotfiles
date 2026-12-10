@@ -1,11 +1,12 @@
 # Gateway fixtures
 
-`opencode-2.2.6.json`: real OpenCode 2.2.6 Anthropic Messages bodies (no plugin)
+`opencode-2.5.1.json`: real OpenCode 2.5.1 Anthropic Messages bodies (no plugin)
 for `subs-claude`: `title`, `primary` (native signed thinking, plan reminder), first
 `compaction`, `postCompaction` (checkpoint, "no longer in Plan mode" reminder) and
 `compactionReduced` (oversized-compaction fallback: bare transcript). `shared` holds the
-common `system`/`tools`; `omitted` lists shared keys a request was sent without (2.2.6's
-`compactionReduced` has no `tools`); `headers` lists request header names only.
+common `system`/`tools` (a request that differs keeps its own: 2.5.1's `postCompaction` and
+`compactionReduced` carry the plan turn's `system`); `omitted` lists shared keys a request was
+sent without (`compactionReduced` has no `tools`); `headers` lists request header names only.
 `upstream-drift.test.mjs` asserts every anchor is still present and the shaped bodies
 carry no fingerprints.
 

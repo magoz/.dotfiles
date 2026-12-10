@@ -12,7 +12,7 @@ const text = (v) => (typeof v === "string" ? v : Array.isArray(v) ? v.map((b) =>
 
 function classify(body) {
   const sys = text(body.system);
-  if (sys.startsWith("You are a title generator")) return "title";
+  if (sys.startsWith("You are a title generator") || sys.startsWith("You name conversations")) return "title";
   const msgs = body.messages ?? [];
   const tail = JSON.stringify(msgs.slice(-2));
   if (tail.includes("You MUST summarize the conversation") || tail.includes("required summary template") || tail.includes("Update the existing checkpoint")) return "compaction";

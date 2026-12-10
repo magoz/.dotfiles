@@ -24,7 +24,7 @@ const opencodePrompt = [
   "You are an AI agent running in OpenCode, a coding agent harness. Help the user accomplish their goals using the tools you have available.",
   "",
   "# Harness",
-  "- `<system-reminder>` blocks are harness instructions, not user-authored content. Read and follow them.",
+  "- `<system-update>` blocks are harness instructions, not user-authored content. Read and follow them.",
   "",
   "- opencode (5 tools) // Tools for managing OpenCode itself, such as working with sessions.",
   "  - tools.opencode.session_move({ directory: string })",
@@ -106,7 +106,7 @@ test("removes OpenCode prompt fingerprints, keeps tools and project context", ()
     assert.ok(!shaped.includes(fingerprint), fingerprint);
   }
   assert.ok(shaped.startsWith("You are an expert coding assistant. Help the user"));
-  assert.match(shaped, /# Conventions\n- `<system-reminder>` blocks are system instructions,/);
+  assert.match(shaped, /# Conventions\n- `<system-update>` blocks are system instructions,/);
   assert.match(shaped, /Environment context you are running in:\n<env>\n  Working directory: \/repo\n<\/env>/);
   // Functional Code Mode paths, user skills and project instructions survive.
   assert.match(shaped, /tools\.opencode\.session_move/);

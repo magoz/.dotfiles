@@ -34,8 +34,8 @@ const PROSE_REPLACEMENTS = Object.freeze([
   { match: OPENCODE_INTRO, replacement: NEUTRAL_INTRO },
   { match: "\n# Harness\n", replacement: "\n# Conventions\n" },
   {
-    match: "`<system-reminder>` blocks are harness instructions,",
-    replacement: "`<system-reminder>` blocks are system instructions,",
+    match: "`<system-update>` blocks are harness instructions,",
+    replacement: "`<system-update>` blocks are system instructions,",
   },
   {
     match:

@@ -43,27 +43,32 @@ run run --session $S --agent build "USE_TOOL after compaction read again" > /tmp
 touch /tmp/ocgw-fake-413
 run api POST /api/session/$S/compact -d '{}' > /tmp/ocgw/6.log 2>&1; wait_idle
 VERSION=$("$OC" --version | sed -n 's/^opencode v//p')
-# Requests, in order: 001 title, 002-003 first turn, 004 second, 005 plan turn (primary),
-# 006 compaction, 007 first post-compaction request, 008 its tool follow-up, 009 the 413'd
-# compaction, 010 its reduced-transcript retry.
+# Requests are picked by kind, not position (2.5 dropped a request and reworded the title prompt):
+# the title, the plan turn (last primary before the first compaction), the first compaction, the
+# first post-compaction request, and the 413'd compaction's reduced-transcript retry (the last).
 python3 - "$VERSION" "$GW/fixtures" <<'EOF'
 import json, os, sys
 version, out = sys.argv[1], sys.argv[2]
-captures = sorted(os.listdir("/tmp/ocgw-captures"))
-assert len(captures) == 10, captures
-load = lambda n: json.load(open(f"/tmp/ocgw-captures/{captures[n - 1]}"))
-title, primary, compaction, post, reduced = (load(n) for n in (1, 5, 6, 7, 10))
+captures = [json.load(open(f"/tmp/ocgw-captures/{name}")) for name in sorted(os.listdir("/tmp/ocgw-captures"))]
+kinds = [capture["kind"] for capture in captures]
+assert kinds.count("title") == 1 and kinds.count("compaction") >= 3, kinds
+first_compaction = kinds.index("compaction")
+title = captures[kinds.index("title")]
+primary = [c for c in captures[:first_compaction] if c["kind"] == "primary"][-1]
+compaction = captures[first_compaction]
+post = next(c for c in captures[first_compaction:] if c["kind"] == "primary")
+reduced = captures[len(kinds) - 1 - kinds[::-1].index("compaction")]
 shared = {"system": primary["body"]["system"], "tools": primary["body"]["tools"]}
 # A request may drop a shared key (2.2.6's reduced-transcript retry sends no tools); record it.
+# One that differs keeps its own copy (2.5's post-compaction request keeps the plan turn's system).
 omitted = {}
 for name, request in (("compaction", compaction), ("postCompaction", post), ("compactionReduced", reduced)):
-    present = [key for key in shared if key in request["body"]]
-    assert all(request["body"][key] == shared[key] for key in present), name
-    if len(present) < len(shared):
-        omitted[name] = [key for key in shared if key not in present]
-strip = lambda body: {k: v for k, v in body.items() if k not in shared}
+    missing = [key for key in shared if key not in request["body"]]
+    if missing:
+        omitted[name] = missing
+strip = lambda body: {k: v for k, v in body.items() if k not in shared or v != shared[k]}
 fixture = {
-    "_comment": f"OpenCode {version} Anthropic Messages request bodies captured from an isolated fake server (subs-claude provider, no plugin). primary/compaction/postCompaction/compactionReduced share `shared.system` and `shared.tools`. See README.md.",
+    "_comment": f"OpenCode {version} Anthropic Messages request bodies captured from an isolated fake server (subs-claude provider, no plugin). primary/compaction/postCompaction/compactionReduced share `shared.system` and `shared.tools` unless they carry their own. See README.md.",
     "opencode": version,
     "headers": sorted(primary["headers"]),
     "shared": shared,
