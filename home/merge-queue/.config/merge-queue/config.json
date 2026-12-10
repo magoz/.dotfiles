@@ -5,6 +5,9 @@
     },
     {
       "name": "magoz/prata"
+    },
+    {
+      "name": "magoz/geoplan-neo"
     }
   ],
   "port": 8321
