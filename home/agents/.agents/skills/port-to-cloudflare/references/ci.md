@@ -187,6 +187,13 @@ Read the o-o PR before porting (`git -C "$OO" show <sha>` beats `gh` on the shar
   abort signal; RPC/integration files share a worker's module cache with a warm-up in setup, so the
   first test pays no module loading; slow tests get cheaper (profile), not longer timeouts. Prove a
   fixed test still catches its bug by injecting it.
+- Strict Playwright gates (Prata #66): `failOnFlakyTests: Boolean(process.env.CI)` at the root,
+  one diagnostic retry, `trace: 'retain-on-first-failure'`. Upload traces on failure. Prove each
+  project exits nonzero in CI with a temporary test that fails only on attempt zero.
+- Worker isolation (Prata #67): closing a page doesn't drain its server writes. When tests reuse
+  a learner, reset in one transaction using the production deletion locks and version bump. That
+  rejects stale plans and waits out writes already saving. Test both orderings by pausing a save
+  and by carrying a pre-reset version across the reset; remove the bump to prove the tests fail.
 - Load tests on the box: short windows, `setsid` process groups stopped by recorded IDs, never
   while box CI is merging.
 
