@@ -50,8 +50,8 @@
           }
         },
         {
-          "id": "gpt-6.2-astra",
-          "name": "GPT-6.2 Astra (Subs Codex Pool)",
+          "id": "gpt-6.3-astra",
+          "name": "GPT-6.3 Astra (Subs Codex Pool)",
           "reasoning": true,
           "input": ["text", "image"],
           "contextWindow": 272000,
