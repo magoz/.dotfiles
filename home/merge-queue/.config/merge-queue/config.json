@@ -8,6 +8,9 @@
     },
     {
       "name": "magoz/geoplan-neo"
+    },
+    {
+      "name": "magoz/eat"
     }
   ],
   "port": 8321
