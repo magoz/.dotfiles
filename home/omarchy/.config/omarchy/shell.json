@@ -1,27 +1,8 @@
 {
-  "version": 1,
-  "idle": {
-    "screensaver": 0,
-    "lock": 300
-  },
   "bar": {
-    "position": "top",
-    "transparent": false,
     "layout": {
-      "left": [
-        {
-          "id": "omarchy.menu"
-        },
-        {
-          "id": "omarchy.workspaces"
-        }
-      ],
       "center": [
         {
-          "id": "agenda",
-          "type": "qml",
-          "format": "HH:mm MMM d, ddd",
-          "formatAlt": "d MMMM 'W'ww yyyy",
           "cities": [
             {
               "name": "Stockholm",
@@ -35,7 +16,29 @@
               "name": "Los Angeles",
               "zone": "America/Los_Angeles"
             }
-          ]
+          ],
+          "format": "HH:mm MMM d, ddd",
+          "formatAlt": "d MMMM 'W'ww yyyy",
+          "id": "agenda",
+          "type": "qml"
+        }
+      ],
+      "centerBegin": [],
+      "centerEnd": [
+        {
+          "id": "weather",
+          "type": "qml"
+        },
+        {
+          "id": "omarchy.system-update"
+        }
+      ],
+      "left": [
+        {
+          "id": "omarchy.menu"
+        },
+        {
+          "id": "omarchy.workspaces"
         }
       ],
       "right": [
@@ -70,24 +73,26 @@
           "id": "omarchy.power"
         }
       ],
-      "centerBegin": [],
-      "centerEnd": [
-        {
-          "id": "weather",
-          "type": "qml"
-        },
-        {
-          "id": "omarchy.system-update"
-        }
-      ],
       "tray": []
-    }
+    },
+    "position": "top",
+    "transparent": false
   },
-  "plugins": [],
   "disabledPlugins": [
     "omarchy.clipboard"
   ],
   "dock": {
+    "pinned": [
+      "folio",
+      "omarchy-browser",
+      "omarchy-agent"
+    ],
     "visibility": "hidden"
-  }
+  },
+  "idle": {
+    "lock": 300,
+    "screensaver": 0
+  },
+  "plugins": [],
+  "version": 1
 }
