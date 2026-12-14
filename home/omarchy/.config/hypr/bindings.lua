@@ -75,6 +75,9 @@ o.bind("CTRL + SPACE", "Emoji picker (Vicinae)", "vicinae deeplink vicinae://lau
 hl.unbind("SUPER + L")
 hl.unbind("SUPER + ALT + L")
 
+-- No window grouping (tabbed groups): Super+G only ever grouped a window by accident.
+hl.unbind("SUPER + G")
+
 -- Clipboard history (Vicinae).
 o.bind("CTRL + ALT + V", "Clipboard history (Vicinae)", "vicinae deeplink vicinae://launch/clipboard/history")
 
