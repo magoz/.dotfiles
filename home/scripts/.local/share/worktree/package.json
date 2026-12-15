@@ -2,8 +2,8 @@
   "name": "dotfiles-worktree",
   "private": true,
   "dependencies": {
-    "@magoz/worktree": "https://github.com/magoz/worktree/releases/download/bootstrap-0.1.0/magoz-worktree-0.1.0.tgz",
-    "@magoz/worktree-opencode": "https://github.com/magoz/worktree/releases/download/bootstrap-0.1.0/magoz-worktree-opencode-0.1.0.tgz",
-    "@magoz/worktree-pi": "https://github.com/magoz/worktree/releases/download/bootstrap-0.1.0/magoz-worktree-pi-0.1.0.tgz"
+    "@magoz/worktree": "0.1.0",
+    "@magoz/worktree-opencode": "0.1.0",
+    "@magoz/worktree-pi": "0.1.0"
   }
 }
