@@ -299,7 +299,7 @@ Most edits take effect immediately because the destination is a symlink into thi
 
 The `home/scripts` package installs command launchers and their source under `~/.local`:
 
-- [`worktree`](home/scripts/.local/share/worktree/README.md) creates provisioned Herdr worktrees and hands off to fresh Pi sessions. Provisioning (env files, Vercel, expiring Neon databases) is [`provision`](https://github.com/magoz/provision), installed root-owned at `/usr/local/bin/provision`.
+- [`worktree`](https://github.com/magoz/worktree) ships the CLI, OpenCode and Pi plugins together, with its own pinned `@magoz/provision`. Run `npm ci --ignore-scripts --prefix home/scripts/.local/share/worktree` after updating the package lock. The initial tarballs come from GitHub Releases until npm publication.
 
 ## Validation
 

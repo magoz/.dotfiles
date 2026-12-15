@@ -62,7 +62,7 @@ root session and the user's explicit request; there is no confirmation prompt.
 Vercel linkage is checked before allocation and produces `vercel_link_required` for
 safe, verified agent recovery. It then calls native `worktree.create` (the `worktrees`
 strategy) and starts a fresh session there with the task. See
-`plugins/dotfiles-tools/README.md`.
+[worktree handoff](https://github.com/magoz/worktree/tree/main/packages/opencode/dotfiles-tools).
 
 The source session stays open and the destination owns the implementation. Failures
 preserve resources: inspect before retrying.
@@ -100,8 +100,7 @@ packages cannot modify global commands or shared skills.
 ```sh
 npm test --prefix home/opencode/.config/opencode
 npm run test:native --prefix home/opencode/.config/opencode  # installed 2.0.3, isolated HOME
-bun run --cwd home/scripts/.local/share/worktree test
-bun run --cwd home/scripts/.local/share/worktree typecheck
+bun run --cwd ~/dev/repos/worktree verify
 bash arch/tests/run
 bash macos/tests/run
 ```

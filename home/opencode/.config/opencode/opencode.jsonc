@@ -107,16 +107,14 @@
   "plugins": [
     // subs-claude request shaping; without it subs-claude requests fail closed (sentinel baseURL).
     "./plugins/subs-claude-gateway",
-    "./plugins/dotfiles-tools",
     // Background shell-condition watches and recurring wakes (pi-until parity). See plugins/until/README.md.
     "./plugins/until",
     "./plugins/herdr-opencode",
     // `/<id>` for shared skills flagged `metadata.opencode/slash: "true"`.
     "./plugins/skill-commands",
     "./plugins/subscription-usage",
-    // Native worktree strategy `dotfiles`: provisioned sibling checkouts (worktree checkout),
-    // Herdr-free retirement (worktree-manage). See plugins/worktrees/README.md.
-    "./plugins/worktrees"
+    // Native dotfiles strategy, create_worktree, /worktree and pane-local /worktrees.
+    "{env:HOME}/.local/share/worktree/node_modules/@magoz/worktree-opencode"
   ],
   "mcp": {
     "servers": {

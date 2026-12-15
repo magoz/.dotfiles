@@ -23,7 +23,10 @@ config_dir.mkdir(parents=True)
 (home / ".agents").symlink_to(agents_home, target_is_directory=True)
 (config_dir / "agents").symlink_to(root / "agents", target_is_directory=True)
 config = json.loads(re.sub(r"^\s*//.*$", "", (root / "opencode.jsonc").read_text(), flags=re.M))
-config["plugins"] = [str(root / entry) for entry in config["plugins"]]
+worktree = (root / "../../../scripts/.local/share/worktree").resolve()
+(home / ".local/share").mkdir(parents=True)
+(home / ".local/share/worktree").symlink_to(worktree, target_is_directory=True)
+config["plugins"] = [str(root / entry) if entry.startswith("./") else entry for entry in config["plugins"]]
 config["mcp"] = {"servers": {}}
 (config_dir / "opencode.json").write_text(json.dumps(config))
 env = {
@@ -68,7 +71,7 @@ try:
     broken = {p["id"] for p in plugins if p["state"]["status"] != "active"}
     assert not broken, broken
     # plugin/check covers package plugins only; the plugin list proves local plugins loaded.
-    effect_plugins = {"dotfiles-until", "dotfiles-skill-commands", "dotfiles-subscription-usage", "dotfiles-tools", "worktrees", "magoz.subs-claude-gateway"}
+    effect_plugins = {"dotfiles-until", "dotfiles-skill-commands", "dotfiles-subscription-usage", "magoz-worktree", "magoz.subs-claude-gateway"}
     listed = poll("/api/plugin", "plugin-list.json",
                   lambda data: effect_plugins <= {p["id"] for p in data if p["state"]["status"] == "active"})
     # Every configured local plugin loads; failed entries carry no id, so report their path.
@@ -89,7 +92,7 @@ try:
     roles = {p.stem for p in (agents_home / "agents").glob("*.md")}
     assert roles <= {a["id"] for a in agents}, roles - {a["id"] for a in agents}
     want = {d.name for d in (agents_home / "skills").iterdir() if (d / "SKILL.md").is_file() and flagged(d)}
-    # dotfiles-tools' server-side `/worktree` works in every client, not only the TUI.
+    # The server-side `/worktree` works in every client, not only the TUI.
     poll("/api/command", "commands.json", lambda data: want | {"worktree"} <= {c["name"] for c in data})
     # Native effective global+agent arrays; tests/permissions.mjs mirrors last-match-wins.
     permission_check = """

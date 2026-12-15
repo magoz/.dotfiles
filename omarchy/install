@@ -143,7 +143,7 @@ omarchy pkg aur add wlr-which-key vicinae-bin
 systemctl --user enable --now vicinae.service
 
 # Dependencies resolve from the linked source paths inside this repository.
-mise exec -- bun install --frozen-lockfile --cwd "$HOME_PACKAGES/scripts/.local/share/worktree"
+mise exec -- npm ci --ignore-scripts --prefix "$HOME_PACKAGES/scripts/.local/share/worktree"
 mise exec -- bun install --frozen-lockfile --cwd "$HOME_PACKAGES/agenda/.local/share/agenda"
 
 "$HOME/.local/bin/update-zsh-completions"

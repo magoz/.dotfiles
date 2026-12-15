@@ -7,12 +7,9 @@ Local OpenCode runtime plugins.
 - `subs-claude-gateway`: Effect plugin for `subs-claude` (CLIProxyAPI pool): content-only shaping,
   sentinel-URL fail closed. See its README. (The old direct Claude Pro/Max OAuth plugin was removed:
   it never loaded on 2.0.20, and the gateway replaced it.)
-- `dotfiles-tools`: Effect server, `create_worktree` (any repo) + `/worktree`: preflight, native `worktree.create`
-  (`worktrees` strategy), fresh session with the task (Vltra launcher's path). No TUI, Herdr or confirmation.
+- `@magoz/worktree-opencode`: external server + TUI, `create_worktree`, `/worktree`, `/worktrees`, `dotfiles` strategy. Installed by `home/scripts/.local/share/worktree`; develop in `magoz/worktree`.
 - `until`: Effect plugin (TS, own `effect` pinned to the host's; host-validated schemas must be `portable()`), pi-until parity (same tool contract): durable session watches/recurring wakes in plugin storage; no consent prompt, gated by `shell`; subagent watches belong to and wake the family root; composer dock + `/until*`.
 - `herdr-opencode`: unchanged vendored V12; preserve provenance.
-- `worktree-manager`: TUI-only, mixed-agent cleanup with exact plan and receipts.
-- `worktrees`: Effect server worktree strategy `dotfiles` (Herdr-free `worktree checkout` + `retire-checkout`); `name` `feat--x` → branch `feat/x`; owns only checkouts with the private-git-dir `dotfiles-worktree` marker.
 - `skill-commands`: Effect plugin; registers `/<id>` for shared skills with `metadata.opencode/slash: "true"`; runs as a skill-attached prompt.
 - `subscription-usage`: Effect server (credential resolution, bounded cached fetch), sanitized on-demand TUI output.
 - `vltra`: auto-discovered TUI-only Vltra client of `vltra.dev` (sidebar, launcher, handled/undo via Vltra's JSON routes with `Origin`).

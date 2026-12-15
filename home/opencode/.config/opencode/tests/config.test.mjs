@@ -24,6 +24,12 @@ test('OpenCode agents are generated from the shared ~/.agents/agents definitions
 });
 test('server and TUI integration entrypoints exist; pinned V2 Herdr assets', async () => {
   for (const target of config.plugins) {
+    if (target === '{env:HOME}/.local/share/worktree/node_modules/@magoz/worktree-opencode') {
+      const pkg = new URL('../../../scripts/.local/share/worktree/node_modules/@magoz/worktree-opencode/', root);
+      const { exports } = JSON.parse(await readFile(new URL('package.json', pkg), 'utf8'));
+      for (const part of ['./server', './tui']) await access(new URL(exports[part], pkg));
+      continue;
+    }
     // Effect plugins are TypeScript; OpenCode loads `server.ts` directly.
     await access(new URL(`${target}/server.js`, root)).catch(() => access(new URL(`${target}/server.ts`, root)));
   }

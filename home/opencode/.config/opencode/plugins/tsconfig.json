@@ -22,14 +22,10 @@
   },
   "include": [
     "shared/*.ts",
-    "dotfiles-tools/*.ts",
-    "dotfiles-tools/test/*.ts",
     "skill-commands/*.ts",
     "subs-claude-gateway/*.ts",
     "subscription-usage/*.ts",
     "until/*.ts",
-    "until/test/*.ts",
-    "worktrees/*.ts",
-    "worktrees/test/*.ts"
+    "until/test/*.ts"
   ]
 }
