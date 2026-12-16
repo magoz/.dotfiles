@@ -1,1 +1,1 @@
-export { default } from '@magoz/worktree-opencode/tui';
+export { default } from '@magoz/worktree/tui';

@@ -1,1 +1,1 @@
-export { default } from '@magoz/worktree-opencode/server';
+export { default } from '@magoz/worktree/server';
