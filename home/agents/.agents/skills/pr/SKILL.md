@@ -150,8 +150,10 @@ reason to repeat work.
 Whenever a fresh independent review is needed, launch two fresh-context, read-only `pr-reviewer`
 children in parallel:
 
-- **Opus (primary):** `subs-claude/claude-opus-5-5` — use the `pr-reviewer` frontmatter default; an explicit per-launch override may pin this same model
-- **Astra (secondary):** `subs-codex/gpt-6.3-astra` — explicit per-launch model override
+| Harness | Primary (`pr-reviewer` frontmatter default) | Secondary (explicit per-launch override) |
+| --- | --- | --- |
+| OpenCode | `subs-codex/gpt-6.3-astra` | `subs-claude/claude-opus-5-5` |
+| Pi | `subs-claude/claude-opus-5-5` | `subs-codex/gpt-6.3-astra` |
 
 The configured review models do not have overlapping provider routes. Never retry the same model
 through another provider. Explicit user provider/model selection determines the initial model;

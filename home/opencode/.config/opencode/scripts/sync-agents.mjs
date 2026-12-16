@@ -42,6 +42,7 @@ const SKILL_DIRS = ['~/.agents/skills/**', '~/.dotfiles/home/agents/.agents/skil
 const isReadOnly = (tools) => tools.includes('read') && !tools.some((tool) => ['edit', 'write', 'bash'].includes(tool));
 // OpenCode-only differences that Pi frontmatter cannot express.
 const OVERRIDES = {
+  'pr-reviewer': { model: 'subs-codex/gpt-6.3-astra' },
   'tech-lead': { model: 'subs-codex/gpt-6.3-astra' },
   // opencode-go DeepSeek Flash has no `medium` variant; use the model default.
   'web-researcher': { variant: null },
