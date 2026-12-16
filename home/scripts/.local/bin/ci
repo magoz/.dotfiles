@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Run from source so the CLI and services always use the same release.
+set -euo pipefail
+exec bun "${CI_CHECKOUT:-${MERGE_QUEUE_CHECKOUT:-$HOME/dev/repos/ci}}/src/main.ts" "$@"

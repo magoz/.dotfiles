@@ -1,0 +1,16 @@
+[Unit]
+Description=Private CI runner
+
+[Service]
+ExecStart=%h/.local/bin/ci serve --runner
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+UMask=0077
+Restart=on-failure
+RestartSec=5
+RestartPreventExitStatus=2
+SuccessExitStatus=130
+TimeoutStopSec=60
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target
