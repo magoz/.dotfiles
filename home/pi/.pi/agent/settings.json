@@ -14,7 +14,7 @@
     "npm:pi-context-budget@0.1.2",
     "git:github.com/joelhooks/pi-until@e2eceb0f0cdd7224fed76292be823ebe38615d17"
   ],
-  "extensions": ["~/.local/share/worktree/global/dist/pi.js"],
+  "extensions": ["~/.local/share/worktree/pi.ts"],
   "piVimMode": {
     "ui": {
       "status": {
