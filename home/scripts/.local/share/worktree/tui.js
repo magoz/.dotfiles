@@ -1,1 +1,1 @@
-export { default } from '@magoz/worktree/tui';
+export { default } from './node_modules/@magoz/worktree/dist/tui.js';

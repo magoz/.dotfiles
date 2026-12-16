@@ -1,1 +1,1 @@
-export { default } from '@magoz/worktree/server';
+export { default } from './node_modules/@magoz/worktree/dist/server.js';
