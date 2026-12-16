@@ -114,7 +114,7 @@
     "./plugins/skill-commands",
     "./plugins/subscription-usage",
     // Native dotfiles strategy, create_worktree, /worktree and pane-local /worktrees.
-    "@magoz/worktree-opencode@0.1.0"
+    "{env:HOME}/.local/share/worktree"
   ],
   "mcp": {
     "servers": {

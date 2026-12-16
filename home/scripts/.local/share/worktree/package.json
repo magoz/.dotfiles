@@ -1,8 +1,14 @@
 {
   "name": "dotfiles-worktree",
   "private": true,
+  "type": "module",
+  "exports": {
+    "./server": "./server.js",
+    "./tui": "./tui.js"
+  },
   "dependencies": {
     "@magoz/worktree": "0.1.0",
+    "@magoz/worktree-opencode": "0.1.0",
     "@magoz/worktree-pi": "0.1.0"
   }
 }

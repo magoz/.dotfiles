@@ -24,7 +24,8 @@ test('OpenCode agents are generated from the shared ~/.agents/agents definitions
 });
 test('server and TUI integration entrypoints exist; pinned V2 Herdr assets', async () => {
   const { dependencies } = JSON.parse(await read('../../../scripts/.local/share/worktree/package.json'));
-  const worktree = `@magoz/worktree-opencode@${dependencies['@magoz/worktree']}`;
+  const worktree = '{env:HOME}/.local/share/worktree';
+  assert.equal(dependencies['@magoz/worktree-opencode'], dependencies['@magoz/worktree']);
   assert.ok(config.plugins.includes(worktree));
   for (const target of config.plugins) {
     if (target === worktree) continue;

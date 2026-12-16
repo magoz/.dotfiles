@@ -19,10 +19,23 @@ home = work / "home"
 config_dir = home / ".config/opencode"
 config_dir.mkdir(parents=True)
 (work / "project").mkdir()
+# Exercise real provisioning against a local origin with no provider resources.
+project = work / "project"
+def git(*args):
+    subprocess.run(["git", *args], cwd=project, check=True, capture_output=True)
+
+git("init", "-b", "main")
+git("-c", "user.name=Smoke", "-c", "user.email=smoke@example.invalid",
+    "commit", "--allow-empty", "-m", "initial")
+git("clone", "--bare", ".", str(work / "origin.git"))
+git("remote", "add", "origin", str(work / "origin.git"))
 # Mirrors Stow: ~/.agents links to the package; OpenCode skips a symlinked skills root.
 (home / ".agents").symlink_to(agents_home, target_is_directory=True)
 (config_dir / "agents").symlink_to(root / "agents", target_is_directory=True)
 config = json.loads(re.sub(r"^\s*//.*$", "", (root / "opencode.jsonc").read_text(), flags=re.M))
+worktree = (root / "../../../scripts/.local/share/worktree").resolve()
+(home / ".local/share").mkdir(parents=True)
+(home / ".local/share/worktree").symlink_to(worktree, target_is_directory=True)
 config["plugins"] = [str(root / entry) if entry.startswith("./") else entry for entry in config["plugins"]]
 config["mcp"] = {"servers": {}}
 (config_dir / "opencode.json").write_text(json.dumps(config))
@@ -71,8 +84,8 @@ try:
     effect_plugins = {"dotfiles-until", "dotfiles-skill-commands", "dotfiles-subscription-usage", "magoz-worktree", "magoz.subs-claude-gateway"}
     listed = poll("/api/plugin", "plugin-list.json",
                   lambda data: effect_plugins <= {p["id"] for p in data if p["state"]["status"] == "active"})
-    worktree = next(p for p in listed if p.get("id") == "magoz-worktree")
-    assert worktree["source"]["type"] == "package", worktree["source"]
+    plugin = next(p for p in listed if p.get("id") == "magoz-worktree")
+    assert pathlib.Path(plugin["source"]["path"]).resolve() == worktree, plugin["source"]
     # Every configured local plugin loads; failed entries carry no id, so report their path.
     failed = [p.get("id", p["source"].get("path")) for p in listed if p["state"]["status"] == "failed"]
     assert not failed, failed
@@ -93,6 +106,10 @@ try:
     want = {d.name for d in (agents_home / "skills").iterdir() if (d / "SKILL.md").is_file() and flagged(d)}
     # The server-side `/worktree` works in every client, not only the TUI.
     poll("/api/command", "commands.json", lambda data: want | {"worktree"} <= {c["name"] for c in data})
+    location = json.loads(call(["api", "GET", f"/api/location?location[directory]={project}"], "location.json"))
+    create = {"projectID": location["project"]["id"], "name": "feat--smoke"}
+    created = json.loads(call(["api", "POST", "/api/worktree", "--data", json.dumps(create)], "checkout.json"))
+    assert pathlib.Path(created["directory"]) == work / "project-feat-smoke", created
     # Native effective global+agent arrays; tests/permissions.mjs mirrors last-match-wins.
     permission_check = """
 import assert from 'node:assert/strict';
