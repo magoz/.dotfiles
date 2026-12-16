@@ -299,6 +299,7 @@ Most edits take effect immediately because the destination is a symlink into thi
 
 The `home/scripts` package installs command launchers and their source under `~/.local`:
 
+- [`ci`](https://github.com/magoz/ci-platform) and its `merge-queue` alias use the pinned npm CLI with Bun. Run `npm ci --ignore-scripts --prefix home/scripts/.local/share/ci` after a pin change. Runner deployment is separate.
 - [`worktree`](https://github.com/magoz/worktree) ships the CLI and both plugins on npm, with its own pinned `@magoz/provision`. Run `npm ci --ignore-scripts --prefix home/scripts/.local/share/worktree` for all three. OpenCode loads stable entrypoints outside `node_modules`.
   To resume provisioning in a preserved OpenCode checkout, run `worktree retry --repo <checkout>`.
 

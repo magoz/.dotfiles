@@ -191,6 +191,7 @@ echo "📦 Installing local script dependencies"
 # https://github.com/magoz/provision#install
 command -v provision >/dev/null 2>&1 ||
   echo "⚠️  provision is missing: sudo npm install -g --prefix /usr/local @magoz/provision"
+npm ci --ignore-scripts --prefix "$HOME_PACKAGES/scripts/.local/share/ci"
 npm ci --ignore-scripts --prefix "$HOME_PACKAGES/scripts/.local/share/worktree"
 
 echo "📦 Installing OpenCode dependencies"
