@@ -25,8 +25,16 @@ def git(*args):
     subprocess.run(["git", *args], cwd=project, check=True, capture_output=True)
 
 git("init", "-b", "main")
+# Mirror 10x-factory's schema. Only `factory` may run the infra command.
+(project / "package.json").write_text(json.dumps({"provision": {
+    "platform": "cloudflare",
+    "factory": {"steps": ["cloudflare-infra"], "infra": "false"},
+    "setup": ["touch provision-ready"],
+}}))
+(project / "package-lock.json").write_text(json.dumps({"lockfileVersion": 3, "packages": {"": {}}}))
+git("add", "package.json", "package-lock.json")
 git("-c", "user.name=Smoke", "-c", "user.email=smoke@example.invalid",
-    "commit", "--allow-empty", "-m", "initial")
+    "commit", "-m", "initial")
 git("clone", "--bare", ".", str(work / "origin.git"))
 git("remote", "add", "origin", str(work / "origin.git"))
 # Mirrors Stow: ~/.agents links to the package; OpenCode skips a symlinked skills root.
@@ -110,6 +118,7 @@ try:
     create = {"projectID": location["project"]["id"], "name": "feat--smoke"}
     created = json.loads(call(["api", "POST", "/api/worktree", "--data", json.dumps(create)], "checkout.json"))
     assert pathlib.Path(created["directory"]) == work / "project-feat-smoke", created
+    assert (work / "project-feat-smoke/provision-ready").is_file()
     # Native effective global+agent arrays; tests/permissions.mjs mirrors last-match-wins.
     permission_check = """
 import assert from 'node:assert/strict';

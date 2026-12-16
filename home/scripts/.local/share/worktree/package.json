@@ -6,6 +6,11 @@
     "./server": "./server.js",
     "./tui": "./tui.js"
   },
+  "overrides": {
+    "@magoz/worktree@0.1.0": {
+      "@magoz/provision": "0.13.0"
+    }
+  },
   "dependencies": {
     "@magoz/worktree": "0.1.0",
     "@magoz/worktree-opencode": "0.1.0",

@@ -300,6 +300,7 @@ Most edits take effect immediately because the destination is a symlink into thi
 The `home/scripts` package installs command launchers and their source under `~/.local`:
 
 - [`worktree`](https://github.com/magoz/worktree) ships the CLI and both plugins on npm, with its own pinned `@magoz/provision`. Run `npm ci --ignore-scripts --prefix home/scripts/.local/share/worktree` for all three. OpenCode loads stable entrypoints outside `node_modules`.
+  Worktree 0.1.0 needs a Provision 0.13.0 override to parse `factory.infra` in Cloudflare projects. Remove the override when upgrading to a release with that support.
 
 ## Validation
 
