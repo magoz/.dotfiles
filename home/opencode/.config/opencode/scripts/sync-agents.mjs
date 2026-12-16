@@ -42,6 +42,7 @@ const SKILL_DIRS = ['~/.agents/skills/**', '~/.dotfiles/home/agents/.agents/skil
 const isReadOnly = (tools) => tools.includes('read') && !tools.some((tool) => ['edit', 'write', 'bash'].includes(tool));
 // OpenCode-only differences that Pi frontmatter cannot express.
 const OVERRIDES = {
+  'tech-lead': { model: 'subs-codex/gpt-6.3-astra' },
   // opencode-go DeepSeek Flash has no `medium` variant; use the model default.
   'web-researcher': { variant: null },
   // Reads ~/aha/SKILL.md and writes its page under /tmp/aha-<slug>/.
@@ -103,7 +104,8 @@ export function render(file, text) {
   const variant = override.variant === undefined ? fields.thinking : override.variant;
   if (variant && !VARIANTS.has(variant)) throw new Error(`${name}: unknown thinking level "${variant}"`);
   const tools = (fields.tools ?? '').split(',').map((tool) => tool.trim()).filter(Boolean);
-  const model = variant ? `${fields.model}#${variant}` : fields.model;
+  const baseModel = override.model ?? fields.model;
+  const model = variant ? `${baseModel}#${variant}` : baseModel;
   return [
     '---',
     `${MARKER} from ~/.agents/agents/${name}.md; edit the source, then run \`npm run sync:agents\`.`,
