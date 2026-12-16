@@ -3,4 +3,4 @@ set -euo pipefail
 if [[ -z ${CI_RUNNER_HOST:-} && -x $HOME/.box/ci-runner/runtime ]]; then
   export CI_RUNNER_HOST="$HOME/.box/ci-runner"
 fi
-exec "$HOME/.local/share/ci/node_modules/.bin/ci" "$@"
+exec "${PNPM_HOME:-$HOME/.local/share/pnpm}/bin/ci" "$@"

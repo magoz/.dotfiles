@@ -5,8 +5,5 @@
   "exports": {
     "./server": "./server.js",
     "./tui": "./tui.js"
-  },
-  "dependencies": {
-    "@magoz/worktree": "0.2.0"
   }
 }

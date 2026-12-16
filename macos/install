@@ -186,14 +186,6 @@ configure_leader_key
 # --------------------------------------
 # -------- CONFIG DEPENDENCIES ----------
 # --------------------------------------
-echo "📦 Installing local script dependencies"
-# provision (env, db, factory) is installed root-owned, outside this script:
-# https://github.com/magoz/provision#install
-command -v provision >/dev/null 2>&1 ||
-  echo "⚠️  provision is missing: sudo npm install -g --prefix /usr/local @magoz/provision"
-npm ci --ignore-scripts --prefix "$HOME_PACKAGES/scripts/.local/share/ci"
-npm ci --ignore-scripts --prefix "$HOME_PACKAGES/scripts/.local/share/worktree"
-
 echo "📦 Installing OpenCode dependencies"
 bun install --ignore-scripts --cwd "$HOME_PACKAGES/opencode/.config/opencode"
 
@@ -262,6 +254,7 @@ if ! command -v pnpm &>/dev/null; then
 else
   echo "pnpm already installed, skipping"
 fi
+"$HOME_PACKAGES/scripts/.local/bin/install-dev-tools"
 
 # Stable V2 owns both opencode and opencode2; remove the old preview first.
 echo "🤖 Installing OpenCode 2"

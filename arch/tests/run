@@ -6,6 +6,14 @@ ARCH_DIR=$(cd "$SCRIPT_DIR/.." && pwd -P)
 REPO_ROOT=$(cd "$ARCH_DIR/.." && pwd -P)
 TEST_ROOT=$(mktemp -d)
 trap 'rm -rf "$TEST_ROOT"' EXIT
+# The installer writes a link inside a Stow-folded directory. Exercise it
+# against a disposable checkout, never the active plugin installation.
+mkdir "$TEST_ROOT/dotfiles"
+git -C "$REPO_ROOT" ls-files -z --cached --others --exclude-standard -- arch home tests .gitignore |
+  tar -C "$REPO_ROOT" --null -T - -cf - | tar -C "$TEST_ROOT/dotfiles" -xf -
+REPO_ROOT=$TEST_ROOT/dotfiles
+ARCH_DIR=$REPO_ROOT/arch
+git init -q "$REPO_ROOT"
 # HOME alone does not isolate tools that honor inherited XDG directories.
 export XDG_CACHE_HOME=$TEST_ROOT/cache
 export XDG_CONFIG_HOME=$TEST_ROOT/config
@@ -39,6 +47,14 @@ for tool in herdr opencode pnpm npm bun pi nvim tree-sitter; do
 printf '%s %s\n' "${0##*/}" "$*" >>"$ARCH_TEST_LOG"
 case "${0##*/} $*" in
   'npm --version') printf '11.16.0\n' ;;
+  'pnpm root -g') printf '%s\n' "$PNPM_HOME/global/v11" ;;
+  'pnpm add -g @magoz/provision@latest @magoz/worktree@latest @magoz/ci@latest')
+    root=$PNPM_HOME/global/v11
+    dist=$root/install/node_modules/@magoz/worktree/dist
+    mkdir -p "$dist"
+    touch "$dist"/{server,tui,pi}.js
+    ln -s install "$root/stable"
+    ;;
   'herdr completion zsh'|'opencode completion zsh'|'opencode --completions zsh'|'pnpm completion zsh')
     printf '#compdef %s\n' "${0##*/}"
     ;;
@@ -123,7 +139,9 @@ if [[ -f /etc/arch-release && $EUID -ne 0 ]]; then
   git config --global user.name 'Existing User'
   git config --global user.email existing@example.com
   git config --global credential.helper keep-existing-helper
+  export PNPM_HOME=$positive_home/.local/share/pnpm
   HOME=$positive_home "$ARCH_DIR/install" >/dev/null
+  [[ $(readlink "$positive_home/.local/share/worktree/global") == "$PNPM_HOME/global/v11/stable/node_modules/@magoz/worktree" ]]
   [[ $(git config --global user.name) == 'Existing User' ]]
   [[ $(git config --global user.email) == existing@example.com ]]
   [[ $(git config --global credential.helper) == keep-existing-helper ]]

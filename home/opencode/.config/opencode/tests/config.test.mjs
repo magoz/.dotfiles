@@ -23,9 +23,9 @@ test('OpenCode agents are generated from the shared ~/.agents/agents definitions
   assert.deepEqual(shared, ['aha.md', 'explore.md', 'general.md', 'pr-reviewer.md', 'tech-lead.md', 'ui-design.md', 'web-researcher.md']);
 });
 test('server and TUI integration entrypoints exist; pinned V2 Herdr assets', async () => {
-  const { dependencies } = JSON.parse(await read('../../../scripts/.local/share/worktree/package.json'));
+  const { name } = JSON.parse(await read('../../../scripts/.local/share/worktree/global/package.json'));
   const worktree = '{env:HOME}/.local/share/worktree';
-  assert.deepEqual(Object.keys(dependencies), ['@magoz/worktree']);
+  assert.equal(name, '@magoz/worktree');
   for (const entry of ['server', 'tui']) {
     const plugin = await import(new URL(`../../../scripts/.local/share/worktree/${entry}.js`, root));
     assert.equal(typeof plugin.default[entry === 'server' ? 'effect' : 'setup'], 'function');

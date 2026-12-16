@@ -1,7 +1,0 @@
-{
-  "name": "dotfiles-ci",
-  "private": true,
-  "dependencies": {
-    "@magoz/ci": "0.1.1"
-  }
-}

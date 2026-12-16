@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Install once for shell commands, OpenCode and Pi. Run again to upgrade.
+set -euo pipefail
+export PNPM_HOME="${PNPM_HOME:-$HOME/.local/share/pnpm}"
+export PATH="$PNPM_HOME/bin:$PNPM_HOME:$PATH"
+mkdir -p "$PNPM_HOME/bin"
+cd "$HOME"
+pnpm add -g @magoz/provision@latest @magoz/worktree@latest @magoz/ci@latest
+
+# pnpm 11+ gives each global package a stable symlink to a versioned installation.
+# Follow that link across upgrades, not the temporary directory from `pnpm list`.
+root=$(pnpm root -g)
+for slot in "$root"/*; do
+  [[ -L $slot && -f $slot/node_modules/@magoz/worktree/dist/pi.js ]] || continue
+  target="$slot/node_modules/@magoz/worktree"
+  break
+done
+[[ -n ${target:-} && -f $target/dist/server.js && -f $target/dist/tui.js ]] || {
+  echo 'Cannot locate the global Worktree adapters; check pnpm list -g (requires pnpm 11+).' >&2
+  exit 1
+}
+link="$HOME/.local/share/worktree/global"
+if [[ ! -L $link || $(readlink "$link") != "$target" ]]; then
+  [[ ! -e $link || -L $link ]] || { echo "Refusing to overwrite $link" >&2; exit 1; }
+  ln -sfn "$target" "$link"
+fi
