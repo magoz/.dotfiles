@@ -7,8 +7,8 @@ const read = (path) => readFile(new URL(path, root), 'utf8');
 const config = JSON.parse((await read('opencode.jsonc')).replace(/^\s*\/\/.*$/gm, ''));
 test('OpenCode uses native compaction/models and only the shared ~/.agents skill source', async () => {
   assert.equal(config.compaction.auto, true);
-  assert.equal(config.model, 'subs-claude/claude-opus-5-5');
-  assert.equal(config.agents.build.model, 'subs-claude/claude-opus-5-5#high');
+  assert.equal(config.model, 'subs-codex/gpt-6.3-astra');
+  assert.equal(config.agents.build.model, 'subs-codex/gpt-6.3-astra#high');
   assert.equal(config.agents.build.system, undefined);
   // Skills live only in ~/.agents/skills, which OpenCode and Pi discover natively.
   assert.equal(config.skills, undefined);
@@ -23,13 +23,11 @@ test('OpenCode agents are generated from the shared ~/.agents/agents definitions
   assert.deepEqual(shared, ['aha.md', 'explore.md', 'general.md', 'pr-reviewer.md', 'tech-lead.md', 'ui-design.md', 'web-researcher.md']);
 });
 test('server and TUI integration entrypoints exist; pinned V2 Herdr assets', async () => {
+  const { dependencies } = JSON.parse(await read('../../../scripts/.local/share/worktree/package.json'));
+  const worktree = `@magoz/worktree-opencode@${dependencies['@magoz/worktree']}`;
+  assert.ok(config.plugins.includes(worktree));
   for (const target of config.plugins) {
-    if (target === '{env:HOME}/.local/share/worktree/node_modules/@magoz/worktree-opencode') {
-      const pkg = new URL('../../../scripts/.local/share/worktree/node_modules/@magoz/worktree-opencode/', root);
-      const { exports } = JSON.parse(await readFile(new URL('package.json', pkg), 'utf8'));
-      for (const part of ['./server', './tui']) await access(new URL(exports[part], pkg));
-      continue;
-    }
+    if (target === worktree) continue;
     // Effect plugins are TypeScript; OpenCode loads `server.ts` directly.
     await access(new URL(`${target}/server.js`, root)).catch(() => access(new URL(`${target}/server.ts`, root)));
   }

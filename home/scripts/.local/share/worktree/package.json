@@ -3,7 +3,6 @@
   "private": true,
   "dependencies": {
     "@magoz/worktree": "0.1.0",
-    "@magoz/worktree-opencode": "0.1.0",
     "@magoz/worktree-pi": "0.1.0"
   }
 }

@@ -23,9 +23,6 @@ config_dir.mkdir(parents=True)
 (home / ".agents").symlink_to(agents_home, target_is_directory=True)
 (config_dir / "agents").symlink_to(root / "agents", target_is_directory=True)
 config = json.loads(re.sub(r"^\s*//.*$", "", (root / "opencode.jsonc").read_text(), flags=re.M))
-worktree = (root / "../../../scripts/.local/share/worktree").resolve()
-(home / ".local/share").mkdir(parents=True)
-(home / ".local/share/worktree").symlink_to(worktree, target_is_directory=True)
 config["plugins"] = [str(root / entry) if entry.startswith("./") else entry for entry in config["plugins"]]
 config["mcp"] = {"servers": {}}
 (config_dir / "opencode.json").write_text(json.dumps(config))
@@ -74,6 +71,8 @@ try:
     effect_plugins = {"dotfiles-until", "dotfiles-skill-commands", "dotfiles-subscription-usage", "magoz-worktree", "magoz.subs-claude-gateway"}
     listed = poll("/api/plugin", "plugin-list.json",
                   lambda data: effect_plugins <= {p["id"] for p in data if p["state"]["status"] == "active"})
+    worktree = next(p for p in listed if p.get("id") == "magoz-worktree")
+    assert worktree["source"]["type"] == "package", worktree["source"]
     # Every configured local plugin loads; failed entries carry no id, so report their path.
     failed = [p.get("id", p["source"].get("path")) for p in listed if p["state"]["status"] == "failed"]
     assert not failed, failed

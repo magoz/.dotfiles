@@ -7,7 +7,7 @@ Local OpenCode runtime plugins.
 - `subs-claude-gateway`: Effect plugin for `subs-claude` (CLIProxyAPI pool): content-only shaping,
   sentinel-URL fail closed. See its README. (The old direct Claude Pro/Max OAuth plugin was removed:
   it never loaded on 2.0.20, and the gateway replaced it.)
-- `@magoz/worktree-opencode`: external server + TUI, `create_worktree`, `/worktree`, `/worktrees`, `dotfiles` strategy. Installed by `home/scripts/.local/share/worktree`; develop in `magoz/worktree`.
+- `@magoz/worktree-opencode`: external server + TUI, `create_worktree`, `/worktree`, `/worktrees`, `dotfiles` strategy. Pin the npm spec in `opencode.jsonc`; OpenCode installs it independently of the CLI and Pi. Develop in `magoz/worktree`.
 - `until`: Effect plugin (TS, own `effect` pinned to the host's; host-validated schemas must be `portable()`), pi-until parity (same tool contract): durable session watches/recurring wakes in plugin storage; no consent prompt, gated by `shell`; subagent watches belong to and wake the family root; composer dock + `/until*`.
 - `herdr-opencode`: unchanged vendored V12; preserve provenance.
 - `skill-commands`: Effect plugin; registers `/<id>` for shared skills with `metadata.opencode/slash: "true"`; runs as a skill-attached prompt.

@@ -299,7 +299,7 @@ Most edits take effect immediately because the destination is a symlink into thi
 
 The `home/scripts` package installs command launchers and their source under `~/.local`:
 
-- [`worktree`](https://github.com/magoz/worktree) ships the CLI and OpenCode and Pi plugins on npm, with its own pinned `@magoz/provision`. Run `npm ci --ignore-scripts --prefix home/scripts/.local/share/worktree` after updating the package lock.
+- [`worktree`](https://github.com/magoz/worktree) ships the CLI and both plugins on npm, with its own pinned `@magoz/provision`. Run `npm ci --ignore-scripts --prefix home/scripts/.local/share/worktree` for the CLI and Pi. OpenCode installs its matching version from `opencode.jsonc`.
 
 ## Validation
 
