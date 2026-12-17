@@ -20,7 +20,8 @@ import json, re, sys
 c = json.loads(re.sub(r"^\s*//.*$", "", open(sys.argv[1]).read(), flags=re.M))
 p = c["providers"]["subs-claude"]
 p["settings"] = {"baseURL": "http://127.0.0.1:18555/v1", "apiKey": "dummy"}
-out = {"model": c["model"], "compaction": c.get("compaction"), "providers": {"subs-claude": p}, "plugins": [], "mcp": {"servers": {}}, "permissions": c.get("permissions", [])}
+# The user's default may point at a different provider. Exercise only this fake.
+out = {"model": "subs-claude/" + next(iter(p["models"])), "compaction": c.get("compaction"), "providers": {"subs-claude": p}, "plugins": [], "mcp": {"servers": {}}, "permissions": c.get("permissions", [])}
 out = {k: v for k, v in out.items() if v is not None}
 open("/tmp/ocgw/home/.config/opencode/opencode.json", "w").write(json.dumps(out))
 EOF

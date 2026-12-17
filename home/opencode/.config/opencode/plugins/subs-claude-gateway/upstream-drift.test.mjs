@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { OPENCODE_ANCHORS, shapeGatewayPayload } from "./shaping.ts";
 
-// Pinned OpenCode 2.5.1 captures (see fixtures/README.md for refreshing).
+// Pinned OpenCode 2.6.1 captures (see fixtures/README.md for refreshing).
 const fixture = JSON.parse(
-  readFileSync(new URL("./fixtures/opencode-2.5.1.json", import.meta.url), "utf8"),
+  readFileSync(new URL("./fixtures/opencode-2.6.1.json", import.meta.url), "utf8"),
 );
 // A capture plus the shared keys it was sent with (`omitted` lists the ones it lacked).
 const withShared = (name) => {
@@ -35,7 +35,7 @@ const FINGERPRINTS = [
 // Remaining "opencode" substrings that are functional, not prose: Code Mode
 // call paths/namespace, the plan-mode file directory and the shell's session variable.
 const ALLOWED_OPENCODE =
-  /tools\.opencode\.|- opencode \(\d+ tools(?:, \d+ shown)?\)|\/\.opencode\/plan|OPENCODE_SESSION_ID/g;
+  /tools\.opencode\.|- opencode \/\/ Tools for managing the agent itself,|\/\.opencode\/plan|OPENCODE_SESSION_ID/g;
 
 function textOf(body) {
   // Native thinking blocks are model output replayed as-is; exclude them.
