@@ -11,6 +11,9 @@
     },
     {
       "name": "magoz/eat"
+    },
+    {
+      "name": "speldosa-org/speldosa"
     }
   ],
   "port": 8321
