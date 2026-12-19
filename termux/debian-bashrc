@@ -1,0 +1,12 @@
+# shellcheck shell=bash
+# Tailscale SSH starts Bash with -c. PRoot-Distro exports Android's runtime
+# paths and classpath through the login profile, which that shell skips.
+if [[ $- != *i* && -n ${SSH_CLIENT:-} && -r /etc/profile.d/termux-profile.sh ]]; then
+  # shellcheck disable=SC1091
+  . /etc/profile.d/termux-profile.sh
+fi
+
+if [[ -r $HOME/.bashrc.before-tailscale ]]; then
+  # shellcheck disable=SC1091
+  . "$HOME/.bashrc.before-tailscale"
+fi

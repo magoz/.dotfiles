@@ -71,6 +71,20 @@ Run `~/.termux/boot/start-tailscale-ssh` from Termux for a manual foreground sta
 reuses the existing login, leaves the Android VPN alone and logs to `~/.termux/tailscale-ssh.log`.
 Remove the boot link to disable automatic startup. Android may still suspend or stop Termux.
 
+For Termux:API in plain SSH commands, link the Bash wrapper **inside Debian as the SSH user**.
+It loads PRoot-Distro's generated Android environment for non-interactive SSH and sources the
+original Bash configuration. With the Termux home bound at its default location:
+
+```bash
+wrapper=/data/data/com.termux/files/home/.dotfiles/termux/debian-bashrc
+test -r "$wrapper" && test -f ~/.bashrc && test ! -L ~/.bashrc &&
+  test ! -e ~/.bashrc.before-tailscale && test ! -L ~/.bashrc.before-tailscale &&
+  mv ~/.bashrc ~/.bashrc.before-tailscale && ln -s "$wrapper" ~/.bashrc
+```
+
+Verify `timeout 15s termux-battery-status` over a fresh SSH connection. To undo, check that
+`readlink ~/.bashrc` points to the wrapper, unlink it and move the original file back.
+
 ## macOS
 
 ### Prerequisites
