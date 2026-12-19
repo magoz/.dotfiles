@@ -97,11 +97,11 @@ export function permissions(name, tools) {
   return [...rules, ...references, ...(OVERRIDES[name]?.permissions ?? [])];
 }
 
-export function render(file, text) {
+export function render(file, text, role = path.basename(file, '.md')) {
   const { fields, body } = parse(text, file);
   const name = fields.name;
   if (`${name}.md` !== path.basename(file)) throw new Error(`${file}: name "${name}" must match file name`);
-  const override = OVERRIDES[name] ?? {};
+  const override = OVERRIDES[role] ?? {};
   const variant = override.variant === undefined ? fields.thinking : override.variant;
   if (variant && !VARIANTS.has(variant)) throw new Error(`${name}: unknown thinking level "${variant}"`);
   const tools = (fields.tools ?? '').split(',').map((tool) => tool.trim()).filter(Boolean);
@@ -124,7 +124,12 @@ export function render(file, text) {
 export async function plan() {
   const sources = (await readdir(SOURCE)).filter((entry) => entry.endsWith('.md')).sort();
   const want = new Map();
-  for (const entry of sources) want.set(entry, render(entry, await readFile(path.join(SOURCE, entry), 'utf8')));
+  for (const entry of sources) {
+    const text = await readFile(path.join(SOURCE, entry), 'utf8');
+    want.set(entry, render(entry, text));
+    // Keep the shared Opus default alongside Astra so neither launch needs a model override.
+    if (entry === 'pr-reviewer.md') want.set('pr-reviewer-opus.md', render(entry, text, 'pr-reviewer-opus'));
+  }
   const writes = [];
   for (const [entry, text] of want) {
     const current = await readFile(path.join(TARGET, entry), 'utf8').catch(() => undefined);

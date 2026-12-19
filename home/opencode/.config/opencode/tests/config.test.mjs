@@ -22,6 +22,13 @@ test('OpenCode agents are generated from the shared ~/.agents/agents definitions
   const shared = (await readdir(SOURCE)).filter((entry) => entry.endsWith('.md')).sort();
   assert.deepEqual(shared, ['aha.md', 'explore.md', 'general.md', 'pr-reviewer.md', 'tech-lead.md', 'ui-design.md', 'web-researcher.md']);
 });
+test('PR reviewers default to Astra and Opus with identical read-only permissions and prompts', async () => {
+  const astra = await read('agents/pr-reviewer.md');
+  const opus = await read('agents/pr-reviewer-opus.md');
+  assert.match(astra, /^model: "subs-codex\/gpt-6\.3-astra#high"$/m);
+  assert.match(opus, /^model: "subs-claude\/claude-opus-5-5#high"$/m);
+  assert.equal(opus.replace(/^model: .+$/m, ''), astra.replace(/^model: .+$/m, ''));
+});
 test('server and TUI integration entrypoints exist; pinned V2 Herdr assets', async () => {
   const { name } = JSON.parse(await read('../../../scripts/.local/share/worktree/global/package.json'));
   const worktree = '{env:HOME}/.local/share/worktree';

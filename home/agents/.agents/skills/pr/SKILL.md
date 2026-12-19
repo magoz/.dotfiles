@@ -10,7 +10,7 @@ metadata:
 
 Manage the current repository's pull request from work in progress through guarded squash merge and
 cleanup. This is a parent-session orchestration skill. The parent remains the sole writer and
-decision-maker; `pr-reviewer` children are independent and read-only.
+decision-maker; review children are independent and read-only.
 
 Repository policy comes from the repository, not this skill. Never import another project's stack,
 commands, branch conventions, deployment providers, or quality gates.
@@ -147,13 +147,16 @@ reason to repeat work.
 
 ## Two independent review opinions
 
-Whenever a fresh independent review is needed, launch two fresh-context, read-only `pr-reviewer`
-children in parallel:
+Whenever a fresh independent review is needed, launch two fresh-context, read-only children in parallel:
 
-| Harness | Primary (`pr-reviewer` frontmatter default) | Secondary (explicit per-launch override) |
+| Harness | Primary | Secondary |
 | --- | --- | --- |
-| OpenCode | `subs-codex/gpt-6.3-astra` | `subs-claude/claude-opus-5-5` |
-| Pi | `subs-claude/claude-opus-5-5` | `subs-codex/gpt-6.3-astra` |
+| OpenCode | `pr-reviewer` (Astra) | `pr-reviewer-opus` (Opus) |
+| Pi | `pr-reviewer` (Opus) | `pr-reviewer` with explicit Astra override |
+
+In OpenCode, launch both agents by name with their configured defaults. Omit the model argument
+for both, including follow-ups. No reviewer selection or confirmation is needed.
+Preflight Astra as `subs-codex/gpt-6.3-astra` and Opus as `subs-claude/claude-opus-5-5`.
 
 The configured review models do not have overlapping provider routes. Never retry the same model
 through another provider. Explicit user provider/model selection determines the initial model;
@@ -169,8 +172,10 @@ findings or inherited implementation rationale before their independent reports 
 Before launching, use the harness's model/auth availability check;
 a configured model name is not availability proof. If Opus or Astra is
 unavailable, automatically fall back to the caller agent's model for the affected slot without waiting
-for user confirmation. Resolve the caller's exact provider/model and pass it as an explicit override:
-omitting the override uses the `pr-reviewer` frontmatter default, not necessarily the caller's model.
+for user confirmation. Resolve the caller's exact provider/model and deduplicate before launching.
+Use the matching named reviewer when available. Only Pi needs an explicit override for Astra.
+For a different caller model, use an explicit override only when the harness permits it; otherwise
+report that fallback blocked.
 Preflight the caller model too; if it is unavailable or already failed as unavailable, report that
 opinion blocked rather than relaunching it. Report every model fallback with the unavailable model,
 reason, and actual model used. A caller-model fallback must be labeled as such.
@@ -283,7 +288,7 @@ verify GitHub identity and the source push URL directly instead.
    the GitHub repository/default branch. Resolve the unambiguous GitHub push remote from the branch
    upstream, configured push remote, remotes, and `gh` repository identity; use `origin` only when it
    is verified as that remote. Verify any repository-declared runtime version.
-2. Confirm subagent support is available and agent `pr-reviewer` is discoverable. If not,
+2. Confirm subagent support and discovery of `pr-reviewer` (also `pr-reviewer-opus` in OpenCode). If missing,
    stop and suggest installing/configuring the dependency; do not silently downgrade independent
    review. Before any fresh review, apply Two independent review opinions to discover/preflight both
    preferred models. Skip this dependency check for verified already-merged cleanup, which runs no review.
