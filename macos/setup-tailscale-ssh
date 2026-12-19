@@ -1,0 +1,21 @@
+#!/bin/bash
+# Optional SSH-only node. Keep Tailscale.app in charge of VPN routes and DNS.
+set -euo pipefail
+umask 077
+root=$(cd "$(dirname "$0")" && pwd -P)
+label=local.tailscale-ssh
+agent="$HOME/Library/LaunchAgents/$label.plist"
+state="$HOME/Library/Application Support/tailscale-ssh"
+bin=/opt/homebrew/opt/tailscale/bin
+domain="gui/$(id -u)"
+[[ $(uname) == Darwin && $EUID != 0 && -d /Applications/Tailscale.app ]] || exit 1
+[[ -x $bin/tailscaled ]] || /opt/homebrew/bin/brew install --formula --skip-link tailscale
+mkdir -p "$(dirname "$agent")" "$state"
+chmod 700 "$state"
+if [[ ! -e $agent && ! -L $agent ]]; then
+  ln -s "$root/$label.plist" "$agent"
+fi
+[[ $(readlink "$agent") == "$root/$label.plist" ]] || exit 1
+launchctl print "$domain/$label" >/dev/null 2>&1 || launchctl bootstrap "$domain" "$agent"
+exec "$bin/tailscale" --socket="$state/control.sock" up --ssh --accept-dns=false \
+  --accept-routes=false --hostname="$(scutil --get LocalHostName)-ssh"

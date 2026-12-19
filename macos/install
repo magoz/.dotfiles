@@ -41,7 +41,8 @@ install_tailscale_app() (
     pkgutil --check-signature "$package_path" >/dev/null
   fi
 
-  if [[ $formula_installed == true ]]; then
+  # The optional user-mode SSH node needs the unlinked binaries, never a system VPN.
+  if [[ $formula_installed == true && ! -L $HOME/Library/LaunchAgents/local.tailscale-ssh.plist ]]; then
     echo "🧹 Removing the conflicting Homebrew Tailscale formula"
     brew services stop tailscale >/dev/null 2>&1 || true
     sudo "$(command -v brew)" services stop tailscale >/dev/null 2>&1 || true
