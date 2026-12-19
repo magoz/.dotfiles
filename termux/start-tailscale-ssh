@@ -1,0 +1,24 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Termux:Boot runs this in Termux. PRoot-Distro binds the same file into Debian.
+set -euo pipefail
+umask 077
+
+if [[ ${1:-} == --guest ]]; then
+  cd "$HOME"
+  [[ -s .ts/tailscaled.state && -x ./tailscaled && -x ./tailscale ]] || exit 1
+  if [[ -S .ts/s ]] && ./tailscale --socket="$HOME/.ts/s" status --json >/dev/null 2>&1; then
+    exit 0
+  fi
+  export TAILSCALE_SSH_DEFAULT_PATH="$PATH"
+  exec ./tailscaled --tun=userspace-networking --statedir="$HOME/.ts" \
+    --socket="$HOME/.ts/s" --port=0
+fi
+
+# Select only the enrolled home explicitly linked on this device.
+guest=$(readlink "$HOME/.termux/tailscale-ssh-home")
+[[ -s $guest/.ts/tailscaled.state && $guest == */rootfs/home/* ]] || exit 1
+container=${guest%/rootfs/home/*}
+exec flock -n -E 0 "$HOME/.termux/tailscale-ssh.lock" \
+  proot-distro login "${container##*/}" --user "${guest##*/}" -- \
+  /bin/bash -l "$HOME/.termux/boot/start-tailscale-ssh" --guest \
+  >"$HOME/.termux/tailscale-ssh.log" 2>&1

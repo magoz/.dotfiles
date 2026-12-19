@@ -54,6 +54,23 @@ Explicit `--endpoint` arguments still take precedence. Neither package clones,
 builds, or deploys Aha automatically; credentials and machine-specific endpoint
 values stay outside dotfiles.
 
+## Termux:Boot
+
+For an existing userspace Tailscale SSH node inside a Debian PRoot-Distro container, install
+Termux:Boot from the same source as Termux and open it once. In **Termux**, set `container` and
+`account` to the container and Debian login names. The guest home must already contain the Linux
+`tailscale` and `tailscaled` binaries and the enrolled `.ts/tailscaled.state`.
+
+```sh
+mkdir -p ~/.termux/boot
+ln -s "$PREFIX/var/lib/proot-distro/containers/$container/rootfs/home/$account" ~/.termux/tailscale-ssh-home
+ln -s ~/.dotfiles/termux/start-tailscale-ssh ~/.termux/boot/start-tailscale-ssh
+```
+
+Run `~/.termux/boot/start-tailscale-ssh` from Termux for a manual foreground start. The script
+reuses the existing login, leaves the Android VPN alone and logs to `~/.termux/tailscale-ssh.log`.
+Remove the boot link to disable automatic startup. Android may still suspend or stop Termux.
+
 ## macOS
 
 ### Prerequisites
