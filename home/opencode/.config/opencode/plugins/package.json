@@ -7,11 +7,11 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@opencode/schema": "2.6.1",
+    "@opencode/schema": "2.6.4",
     "effect": "4.1.0"
   },
   "devDependencies": {
-    "@opencode/plugin": "2.6.1",
+    "@opencode/plugin": "2.6.4",
     "@standard-schema/spec": "1.1.0",
     "@types/node": "^24.0.0",
     "typescript": "^5.9.0"

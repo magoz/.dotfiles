@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { OPENCODE_ANCHORS, shapeGatewayPayload } from "./shaping.ts";
 
-// Pinned OpenCode 2.6.1 captures (see fixtures/README.md for refreshing).
+// Pinned OpenCode 2.6.4 captures (see fixtures/README.md for refreshing).
 const fixture = JSON.parse(
-  readFileSync(new URL("./fixtures/opencode-2.6.1.json", import.meta.url), "utf8"),
+  readFileSync(new URL("./fixtures/opencode-2.6.4.json", import.meta.url), "utf8"),
 );
 // A capture plus the shared keys it was sent with (`omitted` lists the ones it lacked).
 const withShared = (name) => {
