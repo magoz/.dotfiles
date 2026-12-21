@@ -23,9 +23,9 @@ No Pi credentials/sessions are imported and no Pi extension is required by OpenC
 | Compaction/search/questions/MCP | Native V2; executor MCP uses native Code Mode |
 | Claude pool (`subs-claude`) | CLIProxyAPI gateway; `subs-claude-gateway` shapes requests (Pi parity), fails closed via sentinel baseURL |
 
-Default model: `subs-codex/gpt-6.3-astra` (build/plan, tech-lead and pr-reviewer `#high`).
-General, ui-design and pr-reviewer-opus use `subs-claude/claude-opus-5-6#high`; aha uses
-Opus 5.6 `#medium`. Explore and web-researcher use DeepSeek Flash.
+Default model: `subs-claude/claude-opus-5-6` (build, plan, general, ui-design and
+pr-reviewer-opus `#high`; aha `#medium`). Tech-lead and pr-reviewer use
+`subs-codex/gpt-6.3-astra#high`. Explore and web-researcher use DeepSeek Flash.
 Read-only children deny all actions except their explicit read/search allowlists;
 children cannot delegate. Pi acceptance/intercom/fork parameters are not emulated.
 Parent owns verification, frozen evidence, mutation ownership and synthesis.

@@ -7,8 +7,9 @@ const read = (path) => readFile(new URL(path, root), 'utf8');
 const config = JSON.parse((await read('opencode.jsonc')).replace(/^\s*\/\/.*$/gm, ''));
 test('OpenCode uses native compaction/models and only the shared ~/.agents skill source', async () => {
   assert.equal(config.compaction.auto, true);
-  assert.equal(config.model, 'subs-codex/gpt-6.3-astra');
-  assert.equal(config.agents.build.model, 'subs-codex/gpt-6.3-astra#high');
+  assert.equal(config.model, 'subs-claude/claude-opus-5-6');
+  assert.equal(config.agents.build.model, `${config.model}#high`);
+  assert.equal(config.agents.plan.model, `${config.model}#high`);
   assert.equal(config.agents.build.system, undefined);
   // Skills live only in ~/.agents/skills, which OpenCode and Pi discover natively.
   assert.equal(config.skills, undefined);

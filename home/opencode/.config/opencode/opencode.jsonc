@@ -3,10 +3,10 @@
   "update": "disable",
   // Assessment baseline: native provider limits, native compaction, no Pi changes.
   "compaction": { "auto": true },
-  "model": "subs-codex/gpt-6.3-astra",
+  "model": "subs-claude/claude-opus-5-6",
   "agents": {
-    "build": { "model": "subs-codex/gpt-6.3-astra#high" },
-    "plan": { "model": "subs-codex/gpt-6.3-astra#high" }
+    "build": { "model": "subs-claude/claude-opus-5-6#high" },
+    "plan": { "model": "subs-claude/claude-opus-5-6#high" }
   },
   // Same CLIProxyAPI gateway (https://subs.oox.sh) as Pi's subs-codex (~/.pi/agent/models.json).
   // The key is a saved OpenCode account, never this file:
