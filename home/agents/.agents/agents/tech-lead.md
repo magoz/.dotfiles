@@ -1,6 +1,6 @@
 ---
 name: tech-lead
-model: subs-claude/claude-opus-5-5
+model: subs-claude/claude-opus-5-6
 description: Frontier judgment checkpoint for architecture, difficult tradeoffs, and contested decisions; read-only advisor
 thinking: high
 tools: read, grep, find, ls, contact_supervisor
@@ -58,7 +58,7 @@ exact route or forbids fallback. After the harness's model/authentication/execut
 parent automatically advances through this chain using a new explicit launch for each attempt:
 
 1. The frontmatter default (Astra in OpenCode, Opus in Pi)
-2. The other model of the pair: `subs-claude/claude-opus-5-5` or `subs-codex/gpt-6.3-astra`
+2. The other model of the pair: `subs-claude/claude-opus-5-6` or `subs-codex/gpt-6.3-astra`
 3. `opencode-go/muse-spark-1.3-contributor` — only if parent verified public repository and handoff
    contains no private material; otherwise skip it
 

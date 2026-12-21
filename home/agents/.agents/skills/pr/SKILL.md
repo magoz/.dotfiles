@@ -156,7 +156,7 @@ Whenever a fresh independent review is needed, launch two fresh-context, read-on
 
 In OpenCode, launch both agents by name with their configured defaults. Omit the model argument
 for both, including follow-ups. No reviewer selection or confirmation is needed.
-Preflight Astra as `subs-codex/gpt-6.3-astra` and Opus as `subs-claude/claude-opus-5-5`.
+Preflight Astra as `subs-codex/gpt-6.3-astra` and Opus as `subs-claude/claude-opus-5-6`.
 
 The configured review models do not have overlapping provider routes. Never retry the same model
 through another provider. Explicit user provider/model selection determines the initial model;

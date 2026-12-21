@@ -82,8 +82,8 @@
       "api": "anthropic-messages",
       "models": [
         {
-          "id": "claude-opus-5-5",
-          "name": "Claude Opus 5.5 (Subs Claude Pool)",
+          "id": "claude-opus-5-6",
+          "name": "Claude Opus 5.6 (Subs Claude Pool)",
           "reasoning": true,
           "input": ["text", "image"],
           "cost": {

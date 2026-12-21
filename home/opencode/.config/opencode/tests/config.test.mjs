@@ -26,7 +26,7 @@ test('PR reviewers default to Astra and Opus with identical read-only permission
   const astra = await read('agents/pr-reviewer.md');
   const opus = await read('agents/pr-reviewer-opus.md');
   assert.match(astra, /^model: "subs-codex\/gpt-6\.3-astra#high"$/m);
-  assert.match(opus, /^model: "subs-claude\/claude-opus-5-5#high"$/m);
+  assert.match(opus, /^model: "subs-claude\/claude-opus-5-6#high"$/m);
   assert.equal(opus.replace(/^model: .+$/m, ''), astra.replace(/^model: .+$/m, ''));
 });
 test('server and TUI integration entrypoints exist; pinned V2 Herdr assets', async () => {
@@ -65,7 +65,7 @@ test('subs-claude fails closed: sentinel baseURL, gateway plugin configured, no 
   const provider = config.providers['subs-claude'];
   assert.equal(provider.package, '@opencode/ai/providers/anthropic');
   assert.deepEqual(provider.settings, { baseURL: `${SENTINEL_ORIGIN}${SENTINEL_PREFIX}/v1` });
-  assert.deepEqual(Object.keys(provider.models), ['claude-opus-5-5', 'claude-fable-5-2']);
+  assert.deepEqual(Object.keys(provider.models), ['claude-opus-5-6', 'claude-fable-5-2']);
   assert.ok(config.plugins.includes('./plugins/subs-claude-gateway'));
 });
 test('child agents deny by default, never delegate, and only writers may edit or run shell', async () => {

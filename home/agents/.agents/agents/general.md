@@ -1,6 +1,6 @@
 ---
 name: general
-model: subs-claude/claude-opus-5-5
+model: subs-claude/claude-opus-5-6
 description: General-purpose delegated execution for focused research, analysis, and implementation tasks that benefit from an isolated child context
 thinking: high
 tools: read, grep, find, ls, bash, edit, write, contact_supervisor
@@ -27,9 +27,9 @@ Do not launch or propose subagents, manage the parent workflow, mutate GitHub st
 
 ## Model fallback
 
-Opus 5.5 is the frontmatter default. If a model is unavailable, authentication fails, or quota is
+Opus 5.6 is the frontmatter default. If a model is unavailable, authentication fails, or quota is
 exhausted, the parent inspects any partial work and automatically starts a new explicit launch on
-the next model, without waiting for user confirmation: `subs-claude/claude-opus-5-5`, then
+the next model, without waiting for user confirmation: `subs-claude/claude-opus-5-6`, then
 `subs-codex/gpt-6.1-sol`, then `xai/grok-4.7`, then `zai/glm-5.3`. Skip models the harness does not
 offer. The configured models do not have overlapping provider routes, so the parent never retries a
 model through another provider. All four are eligible for private or unknown-visibility work. Explicit user provider/model selection determines the initial model; fallback remains
