@@ -57,8 +57,8 @@ determines the initial route; fallback remains automatic unless the user explici
 exact route or forbids fallback. After the harness's model/authentication/execution preflight, the
 parent automatically advances through this chain using a new explicit launch for each attempt:
 
-1. The frontmatter default (Astra in OpenCode, Opus in Pi)
-2. The other model of the pair: `subs-claude/claude-opus-5-6` or `subs-codex/gpt-6.3-astra`
+1. `subs-claude/claude-opus-5-6` (default)
+2. `subs-codex/gpt-6.3-astra`
 3. `opencode-go/muse-spark-1.3-contributor` — only if parent verified public repository and handoff
    contains no private material; otherwise skip it
 

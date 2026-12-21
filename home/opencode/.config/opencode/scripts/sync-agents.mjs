@@ -43,7 +43,6 @@ const isReadOnly = (tools) => tools.includes('read') && !tools.some((tool) => ['
 // OpenCode-only differences that Pi frontmatter cannot express.
 const OVERRIDES = {
   'pr-reviewer': { model: 'subs-codex/gpt-6.3-astra' },
-  'tech-lead': { model: 'subs-codex/gpt-6.3-astra' },
   // opencode-go DeepSeek Flash has no `medium` variant; use the model default.
   'web-researcher': { variant: null },
   // Reads ~/aha/SKILL.md and writes its page under /tmp/aha-<slug>/.
