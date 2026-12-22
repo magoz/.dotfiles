@@ -90,7 +90,7 @@
     "visibility": "hidden"
   },
   "idle": {
-    "lock": 300,
+    "lock": 14400,
     "screensaver": 0
   },
   "plugins": [],
