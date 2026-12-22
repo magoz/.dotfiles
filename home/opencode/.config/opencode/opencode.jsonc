@@ -118,7 +118,6 @@
   ],
   "mcp": {
     "servers": {
-      "executor": { "type": "remote", "url": "https://executor.magoz.is/mcp" },
       // Mobbin design refs (Pro plan). OAuth via `/mcps`. Prefer mode "standard"; "deep" costs AI credits.
       "mobbin": { "type": "remote", "url": "https://api.mobbin.com/mcp" },
       // Refero design refs (Pro plan). OAuth via `/mcps`.
@@ -172,8 +171,7 @@
     }
   },
   // YOLO like Pi: allow everything; later rules (last match wins) still deny secrets.
-  // MCP tools (`<server>_<tool>`) are allowed here too; Executor's own server-side
-  // policies (approve / require_approval / block) remain the gate via MCP elicitation.
+  // MCP tools (`<server>_<tool>`) are allowed here too.
   "permissions": [
     { "action": "*", "resource": "*", "effect": "allow" },
     { "action": "read", "resource": "*.env", "effect": "deny" },

@@ -1,12 +1,3 @@
 {
-  "mcpServers": {
-    "executor": {
-      "url": "https://executor.magoz.is/mcp",
-      "description": "Run TypeScript against the user's connected integrations (read skills({ name: \"execute\" }) first) and manage saved UI artifacts.",
-      "toolExposure": {
-        "execute-action": "hidden",
-        "execute-action-resume": "hidden"
-      }
-    }
-  }
+  "mcpServers": {}
 }

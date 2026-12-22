@@ -20,7 +20,7 @@ No Pi credentials/sessions are imported and no Pi extension is required by OpenC
 | Shell-condition wake | `until` (pi-until parity): watches, recurring wakes, durable, no consent prompt |
 | Allowance | `/quota` / `/subscription-usage`, cached on-demand OAuth snapshot |
 | Vltra (all Box sessions) | Needs-me sidebar, footer badge, `/vltra` page (`ctrl+x f`), next needs-me (`ctrl+x j`), launcher (`ctrl+x o`), handled/undo (`ctrl+x h`/`z`) |
-| Compaction/search/questions/MCP | Native V2; executor MCP uses native Code Mode |
+| Compaction/search/questions/MCP | Native V2; MCP uses native Code Mode |
 | Claude pool (`subs-claude`) | CLIProxyAPI gateway; `subs-claude-gateway` shapes requests (Pi parity), fails closed via sentinel baseURL |
 
 Default model: `subs-claude/claude-opus-5-6` (build, plan, general, tech-lead, ui-design and
