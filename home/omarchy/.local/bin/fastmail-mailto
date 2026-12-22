@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# mailto: handler (fastmail-mailto.desktop): opens Fastmail's compose in the default browser with
+# the link's recipient, subject and body. Without a link, opens the inbox.
+set -euo pipefail
+
+url=${1:-}
+if [[ ${url,,} == mailto:* ]]; then
+  encoded=$(jq -rn --arg v "$url" '$v | @uri')
+  exec omarchy-launch-browser "https://app.fastmail.com/mail/compose?mailto=$encoded"
+fi
+exec omarchy-launch-browser "https://app.fastmail.com/"

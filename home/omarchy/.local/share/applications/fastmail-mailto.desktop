@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Gmail
-Comment=Compose mailto: links in Gmail
-Exec=gmail-mailto %u
+Name=Fastmail
+Comment=Compose mailto: links in Fastmail
+Exec=fastmail-mailto %u
 MimeType=x-scheme-handler/mailto;
 NoDisplay=true
 Terminal=false
