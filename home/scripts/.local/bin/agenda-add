@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Add or replace calendars in agenda's ~/.config/agenda/calendars.json (the bar
-# clock's calendar panel on Omarchy), asking for each one's secret iCal link.
+# clock's calendar panel on Omarchy), asking for each one's private iCal link.
 #
 #   agenda-add [--host HOST] NAME...    e.g. agenda-add --host desk Personal Work
 #
@@ -43,15 +43,15 @@ jq -e '.calendars | type == "array"' <<<"$current" >/dev/null ||
   { echo "agenda-add: the calendars file on ${host:-this machine} isn't valid; fix it first" >&2; exit 1; }
 
 cat <<'EOF'
-For each calendar: Google Calendar › Settings › the calendar › Integrate calendar ›
-"Secret address in iCal format" › copy, then paste here (it won't show) and press Enter.
+For each calendar: Fastmail › Settings › Calendars › the calendar › Publish ›
+"Full event details" › Save, copy the link, then paste here (it won't show) and press Enter.
 Press Enter on an empty line to skip a calendar.
 
 EOF
 
 added=0
 for name in "${names[@]}"; do
-  read -rsp "$name: secret iCal link: " url
+  read -rsp "$name: private iCal link: " url
   echo
   url=${url//[[:space:]]/}
   if [[ -z $url ]]; then
@@ -62,28 +62,12 @@ for name in "${names[@]}"; do
     echo "  not an https link; skipped" >&2
     continue
   fi
-  [[ $url =~ /private-[0-9a-f]+/basic\.ics$ ]] ||
-    echo "  note: not a Google *secret* address (…/private-…/basic.ics); it only works if the calendar is public"
-
-  # A main calendar's id is its account's address, which opens its events; any
-  # other calendar needs the account named.
-  raw=$(sed -nE 's#^https://calendar\.google\.com/calendar/ical/([^/]+)/.*#\1#p' <<<"$url")
-  id=$(printf '%b' "${raw//%/\\x}")
-  account=""
-  if [[ -n $id && $id != *.calendar.google.com && $id == *@* ]]; then
-    echo "  calendar of $id"
-  else
-    read -rp "  Google account it belongs to (Enter to skip): " account
-    account=${account//[[:space:]]/}
-  fi
-
-  current=$(NAME=$name URL=$url ACCOUNT=$account jq --indent 2 '
+  current=$(NAME=$name URL=$url jq --indent 2 '
     ["#7aa2f7", "#ff9e64", "#bb9af7", "#9ece6a", "#e0af68", "#f7768e", "#7dcfff"] as $palette
     | (.calendars | map(select(.name == env.NAME)) | .[0].color) as $kept
     | ([.calendars[].color] - [$kept]) as $used
     | ($kept // ([$palette[] | select(. as $c | $used | index($c) | not)] | .[0]) // $palette[0]) as $color
-    | {name: env.NAME, url: env.URL, color: $color}
-      + (if env.ACCOUNT != "" then {account: env.ACCOUNT} else {} end) as $entry
+    | {name: env.NAME, url: env.URL, color: $color} as $entry
     | if any(.calendars[]; .name == env.NAME)
       then .calendars |= map(if .name == env.NAME then $entry else . end)
       else .calendars += [$entry] end' <<<"$current")

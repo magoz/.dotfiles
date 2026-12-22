@@ -2,15 +2,14 @@ import { describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { ConfigError, PALETTE, parseConfig } from "../src/config.ts"
-import { googleCalendarId, parseCalendar } from "../src/ics.ts"
+import { parseCalendar } from "../src/ics.ts"
 
 const fixture = readFileSync(join(import.meta.dir, "fixtures", "google.ics"), "utf8")
 
 const calendar = {
   name: "Personal",
-  url: "https://calendar.google.com/calendar/ical/me%40example.com/private-abc/basic.ics",
+  url: "https://user.fm/calendar/v1-abc/Personal.ics",
   color: "#7aa2f7",
-  account: null,
 }
 
 const december = { start: new Date("2026-12-01T00:00:00Z"), end: new Date("2027-01-01T00:00:00Z") }
@@ -28,8 +27,6 @@ describe("parseCalendar", () => {
     const [moved] = titled("Standup (moved)")
     expect(moved?.start).toBe("2026-12-14T10:00:00.000Z")
     expect(moved?.end).toBe("2026-12-14T10:30:00.000Z")
-    // An exception inherits nothing it doesn't restate, but its series' id stays.
-    expect(moved?.url).toContain("eid=")
   })
 
   test("keeps zoned times in UTC, honoring DST in the VTIMEZONE", () => {
@@ -67,26 +64,13 @@ describe("parseCalendar", () => {
     expect(titled("Zoom call")[0]?.meeting).toBe("https://us02web.zoom.us/j/123456789?pwd=abc")
   })
 
-  test("links Google events by eid, with the recurrence's original start", () => {
-    const url = new URL(titled("Standup")[0]?.url ?? "")
-    expect(url.searchParams.get("authuser")).toBe("me@example.com")
-    const eid = url.searchParams.get("eid") ?? ""
-    expect(Buffer.from(eid, "base64").toString()).toBe("weekly123_20261228T080000Z me@example.com")
-  })
-
-  test("links events without a Google id to their day", () => {
-    expect(titled("Zoom call")[0]?.url).toBe("https://calendar.google.com/calendar/r/day/2026/12/11?authuser=me%40example.com")
+  test("links an event to its day in Fastmail", () => {
+    expect(titled("Zoom call")[0]?.url).toBe("https://app.fastmail.com/calendar/day/2026-12-11")
+    expect(titled("Christmas")[0]?.url).toBe("https://app.fastmail.com/calendar/day/2026-12-24")
   })
 
   test("leaves out events outside the window", () => {
     expect(titled("Old")).toEqual([])
-  })
-})
-
-describe("googleCalendarId", () => {
-  test("decodes the id from a secret link", () => {
-    expect(googleCalendarId(calendar.url)).toBe("me@example.com")
-    expect(googleCalendarId("https://example.com/cal.ics")).toBeNull()
   })
 })
 

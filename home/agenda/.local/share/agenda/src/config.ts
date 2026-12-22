@@ -1,13 +1,12 @@
-// ~/.config/agenda/calendars.json: the calendars to read. It holds secret iCal
+// ~/.config/agenda/calendars.json: the calendars to read. It holds private iCal
 // links (anyone with one can read that calendar), so it lives only on the
 // machine, mode 600, never in git.
 //
 // {
 //   "emails": ["me@example.com"],          // optional: whose declines hide events
 //   "calendars": [
-//     { "name": "Personal", "url": "https://calendar.google.com/calendar/ical/…/basic.ics",
-//       "color": "#7aa2f7",                 // optional, else from the palette
-//       "account": "me@example.com" }       // optional: Google account that opens its events
+//     { "name": "Personal", "url": "https://user.fm/calendar/v1-…/Personal.ics",
+//       "color": "#7aa2f7" }                // optional, else from the palette
 //   ]
 // }
 
@@ -15,7 +14,6 @@ export type CalendarConfig = {
   readonly name: string
   readonly url: string
   readonly color: string
-  readonly account: string | null
 }
 
 export type Config = {
@@ -54,7 +52,6 @@ const parseCalendar = (value: unknown, index: number): CalendarConfig => {
     name,
     url,
     color: color ?? PALETTE[index % PALETTE.length] ?? PALETTE[0],
-    account: optionalString(value, "account", where),
   }
 }
 

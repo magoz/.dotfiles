@@ -1,5 +1,5 @@
 [Unit]
-Description=Sync Google calendars for the clock panel (agenda)
+Description=Sync calendars for the clock panel (agenda)
 Wants=network-online.target
 After=network-online.target
 

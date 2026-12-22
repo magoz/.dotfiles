@@ -1,5 +1,5 @@
 [Unit]
-Description=Sync Google calendars for the clock panel every 5 minutes (agenda)
+Description=Sync calendars for the clock panel every 5 minutes (agenda)
 
 [Timer]
 OnStartupSec=10s

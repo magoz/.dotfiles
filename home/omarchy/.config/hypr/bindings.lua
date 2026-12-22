@@ -85,9 +85,9 @@ o.bind("CTRL + ALT + V", "Clipboard history (Vicinae)", "vicinae deeplink vicina
 o.bind("ALT + SPACE", "Leader menu", "wlr-which-key")
 o.bind("SUPER + SHIFT + K", "Leader menu", "wlr-which-key")
 
--- Calendar is Google Calendar, not Omarchy's HEY default.
+-- Calendar is Fastmail, not Omarchy's HEY default.
 hl.unbind("SUPER + SHIFT + C")
-o.bind("SUPER + SHIFT + C", "Calendar", { webapp = "https://calendar.google.com/" })
+o.bind("SUPER + SHIFT + C", "Calendar", { webapp = "https://app.fastmail.com/calendar/" })
 
 -- Obsidian is not installed (omarchy/install drops it).
 hl.unbind("SUPER + SHIFT + O")

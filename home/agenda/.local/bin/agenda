@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# agenda: fetch the Google calendars in ~/.config/agenda/calendars.json (secret
-# iCal links) into ~/.cache/agenda/events.json for the clock panel in the
+# agenda: fetch the calendars in ~/.config/agenda/calendars.json (private
+# iCal links from Fastmail) into ~/.cache/agenda/events.json for the clock panel in the
 # Omarchy bar. TypeScript on Bun; run by agenda.timer every 5 minutes.
 set -euo pipefail
 

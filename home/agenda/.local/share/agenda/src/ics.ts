@@ -19,7 +19,7 @@ export type AgendaEvent = {
   readonly location: string | null
   // A video call link (Meet, Zoom, Teams, Whereby), opened in preference to the event.
   readonly meeting: string | null
-  // The event in Google Calendar, or its day when the event has no Google id.
+  // The event's day in Fastmail's calendar.
   readonly url: string
 }
 
@@ -65,52 +65,14 @@ const declinedBy = (component: ICAL.Component, emails: ReadonlySet<string>): boo
     return emails.has(email) && parameterText(attendee, "partstat").toUpperCase() === "DECLINED"
   })
 
-// The calendar id is the path segment after /ical/ in a Google iCal link.
-export const googleCalendarId = (url: string): string | null => {
-  const match = /^https:\/\/calendar\.google\.com\/calendar\/ical\/([^/]+)\//.exec(url)
-  if (!match || match[1] === undefined) return null
-  try {
-    return decodeURIComponent(match[1])
-  } catch {
-    return null
-  }
-}
-
-// A calendar named after a person's address belongs to that Google account.
-const accountFor = (calendar: CalendarConfig, calendarId: string | null): string | null => {
-  if (calendar.account !== null) return calendar.account
-  if (calendarId !== null && /^[^@\s]+@[^@\s]+$/.test(calendarId) && !calendarId.endsWith(".calendar.google.com"))
-    return calendarId
-  return null
-}
-
-const withAccount = (url: string, account: string | null): string =>
-  account === null ? url : `${url}${url.includes("?") ? "&" : "?"}authuser=${encodeURIComponent(account)}`
-
-// Google's event link: base64 of "<event id> <calendar id>", where a recurring
-// event's occurrence id carries its original start ("_20261207T090000Z", or
-// "_20261207" all day).
-const googleEventUrl = (uid: string, recurrenceId: ICAL.Time | null, calendarId: string): string | null => {
-  const google = /^(.+)@google\.com$/.exec(uid)
-  if (!google || google[1] === undefined) return null
-  let eventId = google[1]
-  if (recurrenceId !== null) {
-    if (recurrenceId.isDate) eventId += `_${dateKey(recurrenceId).replaceAll("-", "")}`
-    else {
-      const utc = recurrenceId.toJSDate()
-      eventId += `_${pad(utc.getUTCFullYear(), 4)}${pad(utc.getUTCMonth() + 1)}${pad(utc.getUTCDate())}T${pad(utc.getUTCHours())}${pad(utc.getUTCMinutes())}${pad(utc.getUTCSeconds())}Z`
-    }
-  }
-  const eid = Buffer.from(`${eventId} ${calendarId}`).toString("base64").replace(/=+$/, "")
-  return `https://calendar.google.com/calendar/event?eid=${eid}`
-}
-
+// The published feed carries no id Fastmail can open an event by, so an event
+// opens its day.
 const dayUrl = (start: ICAL.Time): string => {
   const local = start.isDate ? start : ICAL.Time.fromJSDate(start.toJSDate(), false)
-  return `https://calendar.google.com/calendar/r/day/${local.year}/${local.month}/${local.day}`
+  return `https://app.fastmail.com/calendar/day/${dateKey(local)}`
 }
 
-type Occurrence = { readonly item: ICAL.Event; readonly start: ICAL.Time; readonly end: ICAL.Time; readonly recurrenceId: ICAL.Time | null }
+type Occurrence = { readonly item: ICAL.Event; readonly start: ICAL.Time; readonly end: ICAL.Time }
 
 const occurrencesIn = (event: ICAL.Event, window: Window): ReadonlyArray<Occurrence> => {
   const windowStart = ICAL.Time.fromJSDate(window.start, true)
@@ -120,7 +82,7 @@ const occurrencesIn = (event: ICAL.Event, window: Window): ReadonlyArray<Occurre
 
   if (!event.isRecurring()) {
     const end = event.endDate ?? event.startDate
-    return overlaps(event.startDate, end) ? [{ item: event, start: event.startDate, end, recurrenceId: null }] : []
+    return overlaps(event.startDate, end) ? [{ item: event, start: event.startDate, end }] : []
   }
 
   const found: Array<Occurrence> = []
@@ -132,7 +94,7 @@ const occurrencesIn = (event: ICAL.Event, window: Window): ReadonlyArray<Occurre
     // Occurrences that began before the window can still run into it.
     if (details.endDate.compare(windowStart) <= 0 && details.startDate.compare(windowStart) < 0) continue
     if (overlaps(details.startDate, details.endDate))
-      found.push({ item: details.item, start: details.startDate, end: details.endDate, recurrenceId: details.recurrenceId })
+      found.push({ item: details.item, start: details.startDate, end: details.endDate })
   }
   return found
 }
@@ -150,9 +112,6 @@ export const parseCalendar = (
   const owner = textOf(root, "x-wr-calname")
   const me = new Set(emails)
   if (owner !== null && owner.includes("@")) me.add(owner.toLowerCase())
-
-  const calendarId = googleCalendarId(calendar.url)
-  const account = accountFor(calendar, calendarId)
 
   const masters = new Map<string, ICAL.Event>()
   const exceptions: Array<ICAL.Event> = []
@@ -175,10 +134,6 @@ export const parseCalendar = (
       if ((textOf(component, "status") ?? "").toUpperCase() === "CANCELLED") continue
       if (declinedBy(component, me)) continue
       const allDay = occurrence.start.isDate
-      const eventUrl =
-        calendarId === null
-          ? null
-          : googleEventUrl(occurrence.item.uid, occurrence.recurrenceId ?? occurrence.item.recurrenceId ?? null, calendarId)
       events.push({
         calendar: calendar.name,
         color: calendar.color,
@@ -188,7 +143,7 @@ export const parseCalendar = (
         end: allDay ? dateKey(occurrence.end) : occurrence.end.toJSDate().toISOString(),
         location: textOf(component, "location"),
         meeting: meetingLink(component),
-        url: withAccount(eventUrl ?? dayUrl(occurrence.start), account),
+        url: dayUrl(occurrence.start),
       })
     }
   }

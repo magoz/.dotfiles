@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Fetch Google Calendar secret iCal links into one events file for the Omarchy clock panel.",
+  "description": "Fetch Fastmail calendars (published iCal links) into one events file for the Omarchy clock panel.",
   "scripts": {
     "test": "TZ=Europe/Stockholm bun test",
     "typecheck": "tsc --noEmit"
