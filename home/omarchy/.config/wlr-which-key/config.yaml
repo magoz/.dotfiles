@@ -47,11 +47,5 @@ menu:
         desc: Geoplan
         cmd: xdg-open "$HOME/Dropbox/projects/working/geoplan"
   - key: m
-    desc: Email
-    submenu:
-      - key: "1"
-        desc: Gmail 1
-        cmd: xdg-open https://mail.google.com/mail/u/0/
-      - key: "2"
-        desc: Gmail 2
-        cmd: xdg-open https://mail.google.com/mail/u/1/
+    desc: Fastmail
+    cmd: xdg-open https://app.fastmail.com/
