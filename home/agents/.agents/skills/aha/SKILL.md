@@ -3,6 +3,8 @@ name: aha
 description: Create and share an "aha" — one self-contained HTML page that explains something (a concept walkthrough, comparison, visual explainer, or plan) — with the Aha CLI. Use when the user wants an explanation or document they can open in a browser and share by URL.
 ---
 
+For mockups, prototypes and design options use the `proto` skill instead.
+
 If subagents are available, optionally launch the `aha` subagent and relay its URL.
 Give it a self-contained task prompt: what the page should cover and for whom,
 relevant content, and the existing id when revising a page. Read the canonical

@@ -54,6 +54,13 @@ Explicit `--endpoint` arguments still take precedence. Neither package clones,
 builds, or deploys Aha automatically; credentials and machine-specific endpoint
 values stay outside dotfiles.
 
+## Proto CLI
+
+Proto (`proto.o-o.co`, design iterations) is a separate repository at `~/dev/repos/proto`
+(`magoz/proto`). `bun ship` there deploys the site and compiles the command that
+`~/.local/bin/proto` runs. The `agents` package provides a skill entry that reads that repository's
+`SKILL.md`. The owner token is in `~/.config/proto/token`, outside dotfiles.
+
 ## Termux:Boot
 
 For an existing userspace Tailscale SSH node inside a Debian PRoot-Distro container, install
