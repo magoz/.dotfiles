@@ -136,6 +136,16 @@
         "oauth": false,
         "headers": { "Authorization": "Bearer {env:EAT_MCP_KEY}" }
       },
+      // magoz.com (../magoz.com README): the site's announcement bar. Its test copy until the domain moves; then
+      // https://magoz.com/mcp and the production key. Protocol 2026-07-28 only, no OAuth. Key in MAGOZ_MCP_KEY,
+      // exported from ~/.env by opencode.service (restart after changing it).
+      "magoz": {
+        "type": "remote",
+        "url": "https://magoz.o-o.co/mcp",
+        "protocol": "2026-07-28",
+        "oauth": false,
+        "headers": { "Authorization": "Bearer {env:MAGOZ_MCP_KEY}" }
+      },
       // o-o (../o-o docs/adr/0011, 0029): Gmail/Calendar/Drive/knowledge groups and offered remote
       // MCP servers, chosen in o-o Settings → MCP. Protocol 2026-07-28: approval ("asks you first")
       // tools are listed only to 2026-07-28 clients with form elicitation. No OAuth. Token
