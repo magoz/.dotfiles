@@ -136,12 +136,12 @@
         "oauth": false,
         "headers": { "Authorization": "Bearer {env:EAT_MCP_KEY}" }
       },
-      // magoz.com (../magoz.com README): the site's announcement bar. Its test copy until the domain moves; then
-      // https://magoz.com/mcp and the production key. Protocol 2026-07-28 only, no OAuth. Key in MAGOZ_MCP_KEY,
+      // magoz.com (../magoz.com README): the live site's announcement bar. Protocol 2026-07-28 only, no OAuth. Key in
+      // MAGOZ_MCP_KEY (MCP_TOKEN of op://provision-prod/magoz.com-prod),
       // exported from ~/.env by opencode.service (restart after changing it).
       "magoz": {
         "type": "remote",
-        "url": "https://magoz.o-o.co/mcp",
+        "url": "https://magoz.com/mcp",
         "protocol": "2026-07-28",
         "oauth": false,
         "headers": { "Authorization": "Bearer {env:MAGOZ_MCP_KEY}" }
