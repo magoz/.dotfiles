@@ -166,7 +166,9 @@
         "url": "https://proto.o-o.co/mcp",
         "protocol": "2026-07-28",
         "oauth": false,
-        "headers": { "Authorization": "Bearer {file:~/.config/proto/agent-key}" }
+        "headers": { "Authorization": "Bearer {file:~/.config/proto/agent-key}" },
+        // A shared connection lists its tools once and keeps them past a Proto deploy.
+        "pool": false
       },
       // OpenCode Browse (github.com/anomalyco/browse): drives a paired browser's real tabs. The relay starts on
       // demand; a browser on another machine connects to it over the tailnet (`browse set hostname 0.0.0.0`,
