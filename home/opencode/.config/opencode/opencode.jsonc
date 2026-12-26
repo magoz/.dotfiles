@@ -136,15 +136,14 @@
         "oauth": false,
         "headers": { "Authorization": "Bearer {env:EAT_MCP_KEY}" }
       },
-      // magoz.com (../magoz.com README): the live site's announcement bar. Protocol 2026-07-28 only, no OAuth. Key in
-      // MAGOZ_MCP_KEY (MCP_TOKEN of op://provision-prod/magoz.com-prod),
-      // exported from ~/.env by opencode.service (restart after changing it).
+      // magoz.com (../magoz.com README): the live site's announcement bar. Protocol 2026-07-28 only, no OAuth. Key (MCP_TOKEN
+      // of op://provision-prod/magoz.com-prod) in a file, not ~/.env: `opencode reload` picks up a change, no restart.
       "magoz": {
         "type": "remote",
         "url": "https://magoz.com/mcp",
         "protocol": "2026-07-28",
         "oauth": false,
-        "headers": { "Authorization": "Bearer {env:MAGOZ_MCP_KEY}" }
+        "headers": { "Authorization": "Bearer {file:~/.secrets/magoz-mcp-key}" }
       },
       // o-o (../o-o docs/adr/0011, 0029): Gmail/Calendar/Drive/knowledge groups and offered remote
       // MCP servers, chosen in o-o Settings → MCP. Protocol 2026-07-28: approval ("asks you first")
