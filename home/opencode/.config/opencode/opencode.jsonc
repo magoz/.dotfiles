@@ -158,14 +158,12 @@
         "headers": { "Authorization": "Bearer {env:O_O_MCP_TOKEN}" }
       },
       // Protto (../protto): design boards, the skill for them (`protto:design`), and the event that wakes a
-      // session when the owner sends feedback. Protocol 2026-07-28, no OAuth. Key from `protto agent <name>`,
-      // read from a file so a new one needs no restart; a machine without the file just does not connect.
+      // session when the owner sends feedback. Protocol 2026-07-28. OAuth via `/mcps`: the owner presses Connect
+      // once per machine, and it lasts until he disconnects it on protto.dev.
       "protto": {
         "type": "remote",
         "url": "https://protto.dev/mcp",
         "protocol": "2026-07-28",
-        "oauth": false,
-        "headers": { "Authorization": "Bearer {file:~/.config/protto/agent-key}" },
         // A shared connection lists its tools once and keeps them past a Protto deploy.
         "pool": false
       },
