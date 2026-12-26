@@ -54,12 +54,12 @@ Explicit `--endpoint` arguments still take precedence. Neither package clones,
 builds, or deploys Aha automatically; credentials and machine-specific endpoint
 values stay outside dotfiles.
 
-## Proto CLI
+## Protto CLI
 
-Proto (`proto.o-o.co`, design iterations) is a separate repository at `~/dev/repos/proto`
-(`magoz/proto`). `bun ship` there deploys the site and compiles the command that
-`~/.local/bin/proto` runs. The `agents` package provides a skill entry that reads that repository's
-`SKILL.md`. The owner token is in `~/.config/proto/token`, outside dotfiles.
+Protto (`protto.dev`, design iterations) is a separate repository at `~/dev/repos/protto`
+(`magoz/protto`). `bun ship` there deploys the site and compiles the command that
+`~/.local/bin/protto` runs. Agents use its MCP server, which brings its own skill (`protto:design`).
+The owner token and the agent key are in `~/.config/protto/`, outside dotfiles.
 
 ## Termux:Boot
 
