@@ -5,8 +5,8 @@ o.window("^com\\.mitchellh\\.ghostty$", { workspace = "2" })
 o.window("^org\\.telegram\\.desktop$", { workspace = "8" })
 o.window("^[sS]potify$", { workspace = "9" })
 
--- Omarchy floats 1Password through this tag. Drop the tag to tile it: tile = true loses to the tag's float rule.
-o.window("^(1[pP]assword|com\\.onepassword\\.OnePassword)$", { tag = "-floating-window" })
+-- Omarchy floats 1Password through the floating-window tag. Tiling it takes both: dropping the tag, and tile.
+o.window("^(1[pP]assword|com\\.onepassword\\.OnePassword)$", { tag = "-floating-window", tile = true })
 
 -- Clicking a Telegram notification switches to Telegram. Omarchy turns focus_on_activate off for it
 -- because Telegram requests attention (Qt window alert) on every message; instead that is switched off
