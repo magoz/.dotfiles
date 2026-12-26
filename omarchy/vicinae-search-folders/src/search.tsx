@@ -12,6 +12,7 @@ import {
   Toast,
 } from "@vicinae/api";
 import { useEffect, useState } from "react";
+import { type FolderContents, readFolderContents } from "./contents";
 
 const HOME = homedir();
 
@@ -19,10 +20,31 @@ function tildify(path: string): string {
   return path === HOME || path.startsWith(`${HOME}/`) ? `~${path.slice(HOME.length)}` : path;
 }
 
+function FolderDetail({ path, contents }: { path: string; contents: FolderContents | undefined }) {
+  return (
+    <List.Item.Detail
+      markdown={contents?.markdown}
+      metadata={
+        <List.Item.Detail.Metadata>
+          <List.Item.Detail.Metadata.Label title="Path" text={tildify(path)} />
+          {contents?.status === "listed" && (
+            <List.Item.Detail.Metadata.Label title="Contents" text={contents.summary} />
+          )}
+        </List.Item.Detail.Metadata>
+      }
+    />
+  );
+}
+
 export default function SearchFolders() {
   const [query, setQuery] = useState("");
   const [folders, setFolders] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [selectedId, setSelectedId] = useState<string>();
+  const [preview, setPreview] = useState<{ path: string; contents: FolderContents }>();
+
+  // New results select the first folder.
+  const selected = folders.find((path) => path === selectedId) ?? folders[0];
 
   useEffect(() => {
     let stale = false;
@@ -45,10 +67,25 @@ export default function SearchFolders() {
     };
   }, [query]);
 
+  useEffect(() => {
+    if (selected === undefined) return;
+    let stale = false;
+
+    void readFolderContents(selected).then((contents) => {
+      if (!stale) setPreview({ path: selected, contents });
+    });
+
+    return () => {
+      stale = true;
+    };
+  }, [selected]);
+
   return (
     <List
       filtering={false}
       isLoading={isLoading}
+      isShowingDetail
+      onSelectionChange={setSelectedId}
       onSearchTextChange={setQuery}
       searchBarPlaceholder="Search for folders..."
     >
@@ -60,6 +97,9 @@ export default function SearchFolders() {
             title={basename(path)}
             subtitle={tildify(dirname(path))}
             icon={Icon.Folder}
+            detail={
+              <FolderDetail path={path} contents={preview?.path === path ? preview.contents : undefined} />
+            }
             actions={
               <ActionPanel>
                 <Action
