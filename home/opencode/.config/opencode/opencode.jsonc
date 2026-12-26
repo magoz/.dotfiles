@@ -158,6 +158,16 @@
         "oauth": false,
         "headers": { "Authorization": "Bearer {env:O_O_MCP_TOKEN}" }
       },
+      // Proto (../proto SKILL.md): design boards, and the event that wakes a session when the owner sends
+      // feedback. Protocol 2026-07-28, no OAuth. Key from `proto agent <name>`, read from a file so a new
+      // one needs no restart; a machine without the file just does not connect.
+      "proto": {
+        "type": "remote",
+        "url": "https://proto.o-o.co/mcp",
+        "protocol": "2026-07-28",
+        "oauth": false,
+        "headers": { "Authorization": "Bearer {file:~/.config/proto/agent-key}" }
+      },
       // OpenCode Browse (github.com/anomalyco/browse): drives a paired browser's real tabs. The relay starts on
       // demand; a browser on another machine connects to it over the tailnet (`browse set hostname 0.0.0.0`,
       // then `browse pair`). The binary install updates itself and swaps this server between tool calls.
