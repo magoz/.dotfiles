@@ -1,0 +1,29 @@
+{
+  "$schema": "https://raw.githubusercontent.com/vicinaehq/vicinae/refs/heads/main/extra/schemas/extension.json",
+  "name": "search-folders",
+  "title": "Search Folders",
+  "description": "Search folders by name with Vicinae's file index",
+  "categories": ["Productivity"],
+  "license": "MIT",
+  "author": "magoz",
+  "icon": "icon.svg",
+  "commands": [
+    {
+      "name": "search",
+      "title": "Search Folders",
+      "description": "Search folders on your system",
+      "mode": "view"
+    }
+  ],
+  "scripts": {
+    "build": "vici build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@vicinae/api": "0.29.2"
+  },
+  "devDependencies": {
+    "@types/node": "24.3.0",
+    "typescript": "5.9.2"
+  }
+}

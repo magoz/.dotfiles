@@ -3,5 +3,15 @@
 {
   "telemetry": {
     "system_info": false
+  },
+  // Type an alias, then space, to jump into the command (as in Raycast).
+  "providers": {
+    "files": {
+      "entrypoints": { "search": { "alias": "f" } }
+    },
+    // Built from ~/.dotfiles/omarchy/vicinae-search-folders.
+    "@magoz/search-folders": {
+      "entrypoints": { "search": { "alias": "ff" } }
+    }
   }
 }

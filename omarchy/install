@@ -145,6 +145,11 @@ systemctl --user enable --now vicinae.service
 # Dependencies resolve from the linked source paths inside this repository.
 mise exec -- "$HOME_PACKAGES/scripts/.local/bin/install-dev-tools"
 mise exec -- bun install --frozen-lockfile --cwd "$HOME_PACKAGES/agenda/.local/share/agenda"
+# Folder search for Vicinae (alias ff); builds into ~/.local/share/vicinae/extensions.
+vicinae_folders=${HOME_PACKAGES%/home}/omarchy/vicinae-search-folders
+mise exec -- bun install --frozen-lockfile --cwd "$vicinae_folders"
+mise exec -- bun run --cwd "$vicinae_folders" build
+systemctl --user restart vicinae.service
 
 "$HOME/.local/bin/update-zsh-completions"
 [[ $(getent passwd "$USER" | cut -d: -f7) == */zsh ]] || chsh -s /usr/bin/zsh
