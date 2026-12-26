@@ -186,6 +186,7 @@ account; zone resources: all zones in the account.
 | Account    | Containers: Edit         | Cloudflare Containers                                                  |
 | Account    | Browser Run: Edit        | a `BROWSER` binding                                                    |
 | Account    | Workers Tail: Read       | `alchemy logs --tail`                                                  |
+| Account    | Workers KV Storage: Edit | a `KV.Namespace` (added 2026-12-26 for magoz.com)                      |
 | Zone (all) | Zone: Read               | the zone's lookup                                                      |
 | Zone (all) | Workers Routes: Edit     | the custom domain                                                      |
 
